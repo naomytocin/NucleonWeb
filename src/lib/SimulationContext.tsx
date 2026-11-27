@@ -3,7 +3,7 @@
 //!
 //! Provides scenario presets, operator controls, time compression, a
 //! fixed-timestep (60 Hz) `requestAnimationFrame` accumulator, and exponential
-//! "actual vs target" smoothing for pump speeds (mcpActual / feedActual).
+//! "actual vs target" smoothing for pump speeds, valve positions, and rod positions.
 
 import React, {
   useCallback,
@@ -24,8 +24,6 @@ export { RodCommand };
 
 /** Fixed simulation sub-step [s]; target 60 Hz (16.67 ms per frame). */
 const FIXED_DT = 1 / 60;
-/** Smoothing time constant [s] for exponential actual-vs-target tracking. */
-const SMOOTH_TAU = 0.5;
 /** Fallback frame period [ms] when `requestAnimationFrame` is unavailable. */
 const FRAME_MS = 1000 / 60;
 
@@ -33,6 +31,35 @@ const FRAME_MS = 1000 / 60;
 const MCP_COUNT = 8;
 /** Number of feedwater pumps. */
 const FEED_COUNT = 4;
+/** Number of rod groups. */
+const ROD_COUNT = 4;
+/** Number of TSV valves. */
+const TSV_COUNT = 2;
+/** Number of GVP valves. */
+const GVP_COUNT = 2;
+
+/** Time constants [s] for exponential approach (actual += (target - actual) * dt / tau).
+ *  These represent real-world ramp-up/ramp-down times at 1x time speed.
+ *  At higher timeScale, the effective tau scales down (ramps are faster).
+ */
+const TAU = {
+  /** MCP pumps: run-up ~3s, coast-down ~5s */
+  mcpStart: 3.0,
+  mcpCoast: 5.0,
+  /** Feedwater pumps: similar to MCP */
+  feedStart: 3.0,
+  feedCoast: 5.0,
+  /** BRU-K valve: ~3s travel */
+  bruk: 3.0,
+  /** TSV valves: ~2.5s travel */
+  tsv: 2.5,
+  /** GVP valves: ~2.5s travel */
+  gvp: 2.5,
+  /** Control rods (manual): ~2.5s full travel */
+  rodManual: 2.5,
+  /** Control rods (AZ-5 scram): ~18s full travel (handled in sim) */
+  rodScram: 18.0,
+} as const;
 
 /** Scenario presets understood by `setScenario`. */
 export type ScenarioName = "cold" | "hot" | "power50" | "xenon1986";
@@ -53,6 +80,14 @@ export interface SimulationContextValue {
   mcpActual: number[];
   /** Smoothed feed-pump speeds [4], exponential approach to target. */
   feedActual: number[];
+  /** Smoothed BRU-K valve position [0..1]. */
+  brukActual: number;
+  /** Smoothed TSV valve positions [2], exponential approach to target. */
+  tsvActual: number[];
+  /** Smoothed GVP valve positions [2], exponential approach to target. */
+  gvpActual: number[];
+  /** Smoothed control rod positions [4], exponential approach to target. */
+  rodActual: number[];
 
   /** Set time compression (1, 2, 5, 10, or 0 for PAUSE). */
   setTimeScale(scale: number): void;
@@ -106,23 +141,15 @@ function scenarioReactor(name: string, current: Reactor): Reactor {
 // Smoothing
 // ---------------------------------------------------------------------------
 
-/**
- * Exponential approach toward `target`:
- * `actual += (target - actual) * dt / tau`. Pure; returns a new array.
- */
-function approach(
-  actual: number[],
-  target: number[],
+/** Single-value exponential approach. */
+function approachScalar(
+  actual: number,
+  target: number,
   dt: number,
   tau: number,
-): number[] {
+): number {
   const k = tau > 0 ? dt / tau : 1.0;
-  const out = new Array<number>(actual.length);
-  for (let i = 0; i < actual.length; i++) {
-    const t = i < target.length ? target[i] : actual[i];
-    out[i] = actual[i] + (t - actual[i]) * k;
-  }
-  return out;
+  return actual + (target - actual) * k;
 }
 
 /** Convert boolean pump switches into a 0/1 target array of length `n`. */
@@ -134,6 +161,10 @@ function boolTarget(switches: boolean[] | undefined, n: number): number[] {
     }
   }
   return out;
+}
+
+function zeros(n: number): number[] {
+  return new Array<number>(n).fill(0);
 }
 
 // ---------------------------------------------------------------------------
@@ -162,10 +193,6 @@ function cancelFrame(id: number): void {
   }
 }
 
-function zeros(n: number): number[] {
-  return new Array<number>(n).fill(0);
-}
-
 // ---------------------------------------------------------------------------
 // Provider
 // ---------------------------------------------------------------------------
@@ -191,6 +218,10 @@ export function SimulationProvider({ children }: SimulationProviderProps) {
   const [feedActual, setFeedActual] = useState<number[]>(() =>
     zeros(FEED_COUNT),
   );
+  const [brukActual, setBrukActual] = useState<number>(0);
+  const [tsvActual, setTsvActual] = useState<number[]>(() => zeros(TSV_COUNT));
+  const [gvpActual, setGvpActual] = useState<number[]>(() => zeros(GVP_COUNT));
+  const [rodActual, setRodActual] = useState<number[]>(() => zeros(ROD_COUNT));
 
   // Reactor instances are mutated in place; bump a counter so consumers
   // re-render after `step` / accumulator ticks.
@@ -233,6 +264,10 @@ export function SimulationProvider({ children }: SimulationProviderProps) {
     // Re-seat smoothed actuals on the new plant's pump state.
     setMcpActual([...next.s.mcp_n]);
     setFeedActual([...next.s.feed_n]);
+    setBrukActual(0); // BRU-K starts closed
+    setTsvActual([false, false].map(Number));
+    setGvpActual([0, 0]);
+    setRodActual([...next.s.rod_x]);
   }, []);
 
   const setControl = useCallback((partial: Partial<ControlInputs>) => {
@@ -296,11 +331,65 @@ export function SimulationProvider({ children }: SimulationProviderProps) {
 
       // --- Smooth actual vs target ----------------------------------
       // actual += (target - actual) * dt / tau
+      // dt here is the frame elapsed time scaled by timeScale (so ramps are faster at higher timeScale)
       const c = controlsRef.current;
+      const simDt = elapsed * timeScaleRef.current;
+
+      // MCP pumps
       const mcpTarget = boolTarget(c.mcp_run, MCP_COUNT);
+      setMcpActual((prev) => {
+        const out = new Array<number>(MCP_COUNT);
+        for (let i = 0; i < MCP_COUNT; i++) {
+          const tau = mcpTarget[i] > prev[i] ? TAU.mcpStart : TAU.mcpCoast;
+          out[i] = approachScalar(prev[i], mcpTarget[i], simDt, tau);
+        }
+        return out;
+      });
+
+      // Feedwater pumps
       const feedTarget = boolTarget(c.feed_pump_run, FEED_COUNT);
-      setMcpActual((prev) => approach(prev, mcpTarget, elapsed, SMOOTH_TAU));
-      setFeedActual((prev) => approach(prev, feedTarget, elapsed, SMOOTH_TAU));
+      setFeedActual((prev) => {
+        const out = new Array<number>(FEED_COUNT);
+        for (let i = 0; i < FEED_COUNT; i++) {
+          const tau = feedTarget[i] > prev[i] ? TAU.feedStart : TAU.feedCoast;
+          out[i] = approachScalar(prev[i], feedTarget[i], simDt, tau);
+        }
+        return out;
+      });
+
+      // BRU-K valve
+      // In auto mode, the reactor computes bruk_u internally; we track a mid-position for UI
+      // In manual mode, we track the commanded valve position
+      setBrukActual((prev) => approachScalar(prev, c.bruk_auto ? 0.5 : c.bruk_valve, simDt, TAU.bruk));
+
+      // TSV valves
+      const tsvTarget = [c.tsv_open[0] ? 1 : 0, c.tsv_open[1] ? 1 : 0];
+      setTsvActual((prev) =>
+        prev.map((val, i) => approachScalar(val, tsvTarget[i], simDt, TAU.tsv)),
+      );
+
+      // GVP valves
+      const gvpTarget = [c.gvp[0], c.gvp[1]];
+      setGvpActual((prev) =>
+        prev.map((val, i) => approachScalar(val, gvpTarget[i], simDt, TAU.gvp)),
+      );
+
+      // Control rods
+      // For manual rods, target is 0 (withdraw) or 1 (insert) based on command
+      // For AZ-5 (rod index 2), the reactor handles scram internally; we track reactor's actual rod_x
+      const rodTargetArr = [0, 0, 0, 0];
+      for (let i = 0; i < ROD_COUNT; i++) {
+        if (c.rods[i] === RodCommand.Insert) rodTargetArr[i] = 1;
+        else if (c.rods[i] === RodCommand.Withdraw) rodTargetArr[i] = 0;
+        else rodTargetArr[i] = reactorRef.current.s.rod_x[i]; // hold: track reactor's actual position
+      }
+      setRodActual((prev) =>
+        prev.map((val, i) => {
+          // Use scram tau for AZ group (index 2) if AZ-5 is active
+          const tau = i === 2 && reactorRef.current.s.az_active ? TAU.rodScram : TAU.rodManual;
+          return approachScalar(val, rodTargetArr[i], simDt, tau);
+        }),
+      );
 
       forceRender();
 
@@ -324,6 +413,10 @@ export function SimulationProvider({ children }: SimulationProviderProps) {
     isRunning,
     mcpActual,
     feedActual,
+    brukActual,
+    tsvActual,
+    gvpActual,
+    rodActual,
     setTimeScale,
     setScenario,
     setControl,

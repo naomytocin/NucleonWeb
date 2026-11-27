@@ -108,7 +108,7 @@ describe('StateButton', () => {
     expect(style).toContain('0%, 49% { opacity: 1; }');
     expect(style).toContain('50%, 100% { opacity: 0.2; }');
     expect(style).toContain(
-      'animation: amber-step-blink 0.4s steps(1, end) infinite;',
+      'animation: amber-step-blink 0.35s steps(1, end) infinite;',
     );
   });
 });

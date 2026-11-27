@@ -11,8 +11,7 @@ import {
 } from './components';
 import { ALARM_TILES, type AnnunciatorAlarmName } from './components/AnnunciatorBank';
 import { SimulationProvider, useSimulation, RodCommand } from './lib/SimulationContext';
-import { soundEngine, SOUND_TYPES } from './audio/SoundEngine';
-import type { SoundType } from './audio/SoundEngine';
+import { soundEngine, SOUND_TYPES, type SoundType } from './audio/SoundEngine';
 import { SCENARIO_PRESETS } from './components/EscModal';
 import { Reactor } from '@/sim/reactor';
 import { Telemetry } from '@/sim/state';
@@ -63,7 +62,7 @@ const ANNUNCIATOR_ALARM_MAP: Record<AnnunciatorAlarmName, number | null> = {
   'DRUM LVL HIGH': 1 << 7,           // alm.DRUM_LVL_HI
   'DRUM PRESS HI': 1 << 9,           // alm.DRUM_P_HI
   'CORE FLOW LOW': 1 << 11,          // alm.CORE_FLOW_LO
-  'MCP TRIP': 1 << 11,               // alm.CORE_FLOW_LOW (proxy)
+  'MCP TRIP': 1 << 11,               // alm.CORE_FLOW_LO (proxy)
   'FEEDWATER LOW': 1 << 12,          // alm.FW_MISMATCH
   'BRU-K OPEN': 1 << 21,             // alm.RELIEF_OPEN (proxy)
   'TSV CLOSED': 1 << 15,             // alm.TURB_TRIP (proxy)
@@ -94,14 +93,14 @@ function getTelemetry(reactor: Reactor) {
 }
 
 // ---------------------------------------------------------------------------
-// LiveTelemetryBar — reads from SimulationContext
+// LiveTelemetryBar — reads from SimulationContext, formats with .toFixed()
 // ---------------------------------------------------------------------------
 function LiveTelemetryBar() {
   const { reactor } = useSimulation();
   const t = getTelemetry(reactor);
 
   return (
-    <div className="flex flex-wrap items-center gap-4 text-xs font-mono tabular-nums min-w-0" data-light-source="true">
+    <div className="flex-1 min-w-0 flex flex-wrap items-center gap-4 text-xs font-mono tabular-nums" data-light-source="true">
       <span className="inline-flex items-baseline gap-1">
         <span className="text-zinc-500">MWth</span>
         <span className="text-zinc-100">{t.p_thermal_mw.toFixed(1)}</span>
@@ -116,7 +115,9 @@ function LiveTelemetryBar() {
       </span>
       <span className="inline-flex items-baseline gap-1">
         <span className="text-zinc-500">Period s</span>
-        <span className="text-zinc-100">{t.period_s.toFixed(1)}</span>
+        <span className="text-zinc-100">
+          {Number.isFinite(t.period_s) && Math.abs(t.period_s) > 9998 ? '∞' : t.period_s.toFixed(1)}
+        </span>
       </span>
       <span className="inline-flex items-baseline gap-1">
         <span className="text-zinc-500">Drum Level m</span>
@@ -184,6 +185,29 @@ function ESCButton({ onClick }: { onClick: () => void }) {
 }
 
 // ---------------------------------------------------------------------------
+// AckSilencePill — compact ACK/SILENCE pill button docked in top telemetry bar
+// ---------------------------------------------------------------------------
+function AckSilencePill({ onAck, onSilence }: { onAck: () => void; onSilence: () => void }) {
+  return (
+    <button
+      type="button"
+      className={[
+        'inline-flex items-center justify-center gap-1.5',
+        'rounded-[3px] border border-zinc-700 bg-zinc-900 px-3 py-1.5',
+        'font-mono text-[10px] font-semibold uppercase leading-tight tracking-wide tabular-nums',
+        'text-zinc-200 transition-colors hover:border-red-400 hover:text-red-200',
+        'select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-red-400',
+      ].join(' ')}
+      onClick={() => { onAck(); onSilence(); }}
+      data-action="ack-silence"
+      data-light-source="true"
+    >
+      <span>ACK / SILENCE</span>
+    </button>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // LiveAnnunciatorBank — derives alarms from reactor.tele().alarms bitmask
 // ---------------------------------------------------------------------------
 function LiveAnnunciatorBank() {
@@ -217,19 +241,7 @@ function LiveAnnunciatorBank() {
     }
   });
 
-  const acknowledgeAll = useCallback(() => {
-    // In a real implementation, this would acknowledge latched alarms
-    // For now, just play a click sound
-    soundEngine.playClick();
-  }, []);
-
-  const silenceAll = useCallback(() => {
-    soundEngine.playClick();
-  }, []);
-
-  return (
-    <AnnunciatorBank alarms={alarms} onAck={acknowledgeAll} onSilence={silenceAll} />
-  );
+  return <AnnunciatorBank alarms={alarms} />;
 }
 
 // ---------------------------------------------------------------------------
@@ -276,14 +288,12 @@ function LiveRBMKCore() {
 
   // Build rodData from telemetry rod positions
   const rodData: Record<string, { insertion: number; type: string }> = {};
-  // Default rod layout matches RBMKCore.buildDefaultRods()
   const ROD_TYPES = ['RR', 'AR', 'USP', 'AZ'] as const;
   let i = 0;
   for (let row = 1; row < 29; row += 3) {
     for (let col = 1; col < 29; col += 3) {
       const type = ROD_TYPES[i % ROD_TYPES.length];
       const key = `${row}-${col}`;
-      // Map telemetry rod groups to positions
       let insertion = 0;
       if (type === 'RR') insertion = t.rod_rr * 100;
       else if (type === 'AR') insertion = t.rod_ar * 100;
@@ -312,13 +322,13 @@ function LiveRBMKCore() {
 // LiveTurbineGridPanel — reads TG data from simulation
 // ---------------------------------------------------------------------------
 function LiveTurbineGridPanel() {
-  const { reactor, controls, setControl } = useSimulation();
+  const { reactor } = useSimulation();
   const t = getTelemetry(reactor);
 
   return (
     <div
       className="w-full h-full min-h-0 min-w-0 overflow-hidden flex flex-col gap-2 p-3 bg-zinc-950 border border-zinc-800 rounded"
-      aria-label="Turbine & Grid"
+      aria-label="Turbine & Grid Telemetry"
       data-panel="turbine-grid"
     >
       <div className="shrink-0 flex items-center justify-between">
@@ -327,75 +337,6 @@ function LiveTurbineGridPanel() {
       </div>
 
       <div className="flex-1 min-h-0 grid grid-cols-1 gap-2 content-start">
-        {/* TSV 1&2 */}
-        <div className="flex flex-col gap-2 min-h-0">
-          <span className="text-[10px] font-mono text-zinc-400 tracking-widest shrink-0">TSV 1&2</span>
-          <div className="grid grid-cols-2 gap-2">
-            <StateButton
-              label="TSV 1"
-              state={controls.tsv_open[0] ? 'on' : 'off'}
-              onClick={() => setControl({ tsv_open: [true, controls.tsv_open[1]] })}
-            />
-            <StateButton
-              label="TSV 2"
-              state={controls.tsv_open[1] ? 'on' : 'off'}
-              onClick={() => setControl({ tsv_open: [controls.tsv_open[0], true] })}
-            />
-          </div>
-        </div>
-
-        {/* GVP 1&2 */}
-        <div className="flex flex-col gap-2 min-h-0">
-          <span className="text-[10px] font-mono text-zinc-400 tracking-widest shrink-0">GVP 1&2</span>
-          <div className="grid grid-cols-2 gap-2">
-            <StateButton
-              label="GVP 1"
-              state={controls.gvp[0] > 0.5 ? 'on' : controls.gvp[0] > 0 ? 'transitioning' : 'off'}
-              onClick={() => {
-                const next = controls.gvp[0] > 0 ? 0 : 1;
-                setControl({ gvp: [next, controls.gvp[1]] });
-              }}
-            />
-            <StateButton
-              label="GVP 2"
-              state={controls.gvp[1] > 0.5 ? 'on' : controls.gvp[1] > 0 ? 'transitioning' : 'off'}
-              onClick={() => {
-                const next = controls.gvp[1] > 0 ? 0 : 1;
-                setControl({ gvp: [controls.gvp[0], next] });
-              }}
-            />
-          </div>
-        </div>
-
-        {/* Turbine Reset */}
-        <StateButton
-          label="Turbine Reset"
-          state="off"
-          onClick={() => {
-            setControl({ turbine_reset: [true, true] });
-            soundEngine.playClick();
-            // Auto-clear after a tick
-            setTimeout(() => setControl({ turbine_reset: [false, false] }), 50);
-          }}
-        />
-
-        {/* Grid Breakers 1&2 */}
-        <div className="flex flex-col gap-2 min-h-0">
-          <span className="text-[10px] font-mono text-zinc-400 tracking-widest shrink-0">Grid Breakers 1&2</span>
-          <div className="grid grid-cols-2 gap-2">
-            <StateButton
-              label="Grid Breaker 1"
-              state={(t.tg_state & 2) ? 'on' : 'off'}
-              onClick={() => setControl({ breaker_close: [true, controls.breaker_close[1]] })}
-            />
-            <StateButton
-              label="Grid Breaker 2"
-              state={(t.tg_state & 16) ? 'on' : 'off'}
-              onClick={() => setControl({ breaker_close: [controls.breaker_close[0], true] })}
-            />
-          </div>
-        </div>
-
         {/* Synchroscope readouts */}
         <div className="grid grid-cols-2 gap-1.5 text-[10px] font-mono text-zinc-400">
           <div className="flex flex-col gap-0.5">
@@ -429,7 +370,7 @@ function LiveSIURPanel() {
 
   const handleAz5 = useCallback(() => {
     setControl({ az5: true });
-    soundEngine.playRelay();
+    soundEngine.playScram();
     setTimeout(() => setControl({ az5: false }), 50);
   }, [setControl]);
 
@@ -447,6 +388,7 @@ function LiveSIURPanel() {
 
   const handleArSetpoint = useCallback((value: number) => {
     setControl({ ar_setpoint_rel: value / 100 });
+    soundEngine.playSliderDetent();
   }, [setControl]);
 
   const rodPositions = [t.rod_rr, t.rod_ar, t.rod_az, t.rod_usp];
@@ -563,28 +505,29 @@ function LiveCoolantFeedwaterPanel() {
     setControl({
       mcp_run: controls.mcp_run.map((v, i) => (i === index ? !v : v)),
     });
-    soundEngine.playClick();
+    soundEngine.playBreakerSwitch(controls.mcp_run[index] === false);
   }, [controls.mcp_run, setControl]);
 
   const toggleFW = useCallback((index: number) => {
     setControl({
       feed_pump_run: controls.feed_pump_run.map((v, i) => (i === index ? !v : v)),
     });
-    soundEngine.playClick();
+    soundEngine.playBreakerSwitch(controls.feed_pump_run[index] === false);
   }, [controls.feed_pump_run, setControl]);
 
   const toggleCondensate = useCallback(() => {
     setControl({ condensate_pumps: !controls.condensate_pumps });
-    soundEngine.playClick();
+    soundEngine.playBreakerSwitch(!controls.condensate_pumps);
   }, [controls.condensate_pumps, setControl]);
 
   const toggleCirculating = useCallback(() => {
     setControl({ circulating_water: !controls.circulating_water });
-    soundEngine.playClick();
+    soundEngine.playBreakerSwitch(!controls.circulating_water);
   }, [controls.circulating_water, setControl]);
 
   const setBrukValve = useCallback((value: number) => {
     setControl({ bruk_valve: value / 100 });
+    soundEngine.playSliderDetent();
   }, [setControl]);
 
   const toggleBrukAuto = useCallback(() => {
@@ -717,10 +660,6 @@ function LiveTutorialBar() {
     soundEngine.playClick();
   }, []);
 
-  // Render pulsing ring around target elements by injecting a data attribute
-  // The actual target highlighting is done via the TutorialTargetRing wrapper
-  // in the panel components. Here we just show the tutorial bar.
-
   return (
     <TutorialBar
       step={step}
@@ -734,7 +673,7 @@ function LiveTutorialBar() {
 }
 
 // ---------------------------------------------------------------------------
-// LiveEscModal — scenario presets, fullscreen, particles, audio mixer
+// LiveEscModal — scenario presets, fullscreen, particles toggle, audio mixer
 // ---------------------------------------------------------------------------
 function LiveEscModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
   const { setScenario, setTimeScale } = useSimulation();
@@ -742,13 +681,21 @@ function LiveEscModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => voi
   const [fullscreen, setFullscreen] = useState(false);
   const [particles, setParticles] = useState(true);
   const [volumes, setVolumes] = useState<Record<SoundType, number>>({
-    hum: 0.12,
+    hum: 0.15,
+    hvac: 0.08,
     turbine: 0.22,
     click: 0.5,
     relay: 0.55,
     servo: 0.35,
     geiger: 0.6,
     klaxon: 0.45,
+    breakerSwitch: 0.7,
+    motorizedValve: 0.5,
+    rodDrive: 0.4,
+    scram: 0.8,
+    sliderDetent: 0.25,
+    alarmChime: 0.6,
+    ackSilence: 0.3,
   });
   const [masterVolume, setMasterVolume] = useState(0.85);
   const [reverbMix, setReverbMix] = useState(0.28);
@@ -939,7 +886,6 @@ function LiveEscModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => voi
 export default function App() {
   const [escOpen, setEscOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<StationTab>('SIUR');
-  const tutorialTabRef = useRef<StationTab>('SIUR');
 
   // ESC key toggles the pause modal
   useEffect(() => {
@@ -957,16 +903,13 @@ export default function App() {
     });
   }, []);
 
-  // Sync tutorial tab with main tab (tutorial overrides during active tutorial)
-  // This is handled in LiveTutorialBar
-
   return (
     <SimulationProvider>
       <ErrorBoundary>
         <div className="h-screen w-screen overflow-hidden flex flex-col gap-1.5 p-1.5 bg-[#09090b] text-zinc-100 select-none min-h-0 min-w-0">
           {/* ============================ TIER 1 ============================ */}
           <header className="shrink-0 flex flex-col gap-1.5 min-w-0">
-            {/* Top telemetry header + speed controls + HUD/ESC */}
+            {/* Top telemetry header + speed controls + HUD/ESC + ACK/SILENCE pill */}
             <div className="shrink-0 flex flex-wrap items-center justify-between gap-3 px-2 py-1.5 rounded border border-zinc-800 bg-zinc-950 min-w-0">
               <div className="text-xs font-mono tracking-widest text-zinc-300 shrink-0">
                 NUCLEONWEB — RBMK-1000
@@ -975,11 +918,15 @@ export default function App() {
               <div className="flex items-center gap-2 shrink-0">
                 <SpeedControls />
                 <HUDToggle onToggle={() => {}} />
+                <AckSilencePill
+                  onAck={() => soundEngine.playClick()}
+                  onSilence={() => soundEngine.playClick()}
+                />
                 <ESCButton onClick={() => setEscOpen(true)} />
               </div>
             </div>
 
-            {/* 20-Tile Annunciator Fascia */}
+            {/* 20-Tile Annunciator Fascia — full width, 4 banks × 5 tiles */}
             <div className="shrink-0 min-w-0">
               <LiveAnnunciatorBank />
             </div>
@@ -999,7 +946,7 @@ export default function App() {
               <LiveAnalogGauges />
             </div>
 
-            {/* Right: TurbineGridPanel + Synchroscope (col-span-3) */}
+            {/* Right: TurbineGridPanel telemetry + Synchroscope */}
             <div className="col-span-3 min-h-0 min-w-0 flex flex-col gap-1.5">
               <div className="flex-1 min-h-0 min-w-0">
                 <LiveTurbineGridPanel />
@@ -1019,10 +966,7 @@ export default function App() {
                   key={tab.id}
                   label={tab.label}
                   state={activeTab === tab.id ? 'on' : 'off'}
-                  onClick={() => {
-                    setActiveTab(tab.id);
-                    tutorialTabRef.current = tab.id;
-                  }}
+                  onClick={() => setActiveTab(tab.id)}
                 />
               ))}
             </div>
@@ -1032,13 +976,11 @@ export default function App() {
               {activeTab === 'SIUR' && <LiveSIURPanel />}
               {activeTab === 'COOLANT' && <LiveCoolantFeedwaterPanel />}
               {activeTab === 'SIUT' && <LiveTurbineGridPanel />}
+              {activeTab === 'SIUT' && <LiveTutorialBar />}
             </div>
-
-            {/* Docked Tutorial Footer */}
-            <LiveTutorialBar />
           </section>
 
-          {/* Atmospheric Overlay */}
+          {/* Atmospheric Overlay — non-interactive, pointer-events-none, bg-transparent */}
           <AtmosphericOverlay />
 
           {/* ESC Modal */}
