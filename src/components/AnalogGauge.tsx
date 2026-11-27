@@ -13,7 +13,7 @@ import type { JSX } from 'react';
 export interface AnalogGaugeProps {
   /** Text label rendered on the dial. */
   label: string;
-  /** Current reading. */
+  /** Current reading (used for needle position). */
   value: number;
   /** Scale minimum. */
   min: number;
@@ -25,20 +25,22 @@ export interface AnalogGaugeProps {
   tickCount?: number;
   /** Optional danger band in value units; needle turns red-500 while value is inside it. */
   dangerZone?: { min: number; max: number };
+  /** Optional formatted readout text for the digital display. If not provided, value is formatted automatically. */
+  readout?: string;
 }
 
 export type DangerZone = AnalogGaugeProps['dangerZone'];
 
 const SIZE = 140;
 const CENTER = SIZE / 2; // 70 — needle pivot
-const DIAL_RADIUS = 66;
-const TICK_OUTER_RADIUS = 62;
-const TICK_INNER_RADIUS = 56; // hairline ticks
-const TICK_LABEL_RADIUS = 46;
-const NEEDLE_LENGTH = 50;
+const DIAL_RADIUS = 62; // smaller dial to leave room for labels
+const TICK_OUTER_RADIUS = 58;
+const TICK_INNER_RADIUS = 52; // hairline ticks
+const TICK_LABEL_RADIUS = 44; // labels outside dial, clear of rim
+const NEEDLE_LENGTH = 46;
 const START_ANGLE_DEG = -135; // min sits at bottom-left
 const SWEEP_DEG = 270; // 270° sweep; max sits at bottom-right
-const DEFAULT_TICK_COUNT = 10;
+const DEFAULT_TICK_COUNT = 5; // fewer, well-spaced ticks
 
 // Needle at rest points straight up (0°); SVG rotate() is clockwise-positive.
 // Pivot locked to (70, 70): transform="rotate(<angle> 70 70)".
@@ -81,7 +83,15 @@ function valueToAngle(value: number, min: number, max: number): number {
 function formatNumber(v: number): string {
   if (!Number.isFinite(v)) return '—';
   if (Object.is(v, -0)) return '0';
-  return String(v);
+  const r = Math.round(v * 10) / 10;
+  return r === Math.round(r) ? String(Math.round(r)) : String(r);
+}
+
+/** Format a tick label: integer when possible, otherwise 1 decimal. */
+function formatTick(v: number): string {
+  if (!Number.isFinite(v)) return '—';
+  const r = Math.round(v * 10) / 10;
+  return r === Math.round(r) ? String(Math.round(r)) : String(r);
 }
 
 function inDanger(value: number, zone: { min: number; max: number } | undefined): boolean {
@@ -93,7 +103,7 @@ function inDanger(value: number, zone: { min: number; max: number } | undefined)
 }
 
 export default function AnalogGauge(props: AnalogGaugeProps): JSX.Element {
-  const { label, value, min, max, unit, tickCount = DEFAULT_TICK_COUNT, dangerZone } = props;
+  const { label, value, min, max, unit, tickCount = DEFAULT_TICK_COUNT, dangerZone, readout } = props;
 
   const angle = round4(valueToAngle(value, min, max));
   const danger = inDanger(value, dangerZone);
@@ -122,7 +132,7 @@ export default function AnalogGauge(props: AnalogGaugeProps): JSX.Element {
     }
   }
 
-  const readout = `${formatNumber(value)}${unit ? ` ${unit}` : ''}`;
+  const displayReadout = readout ?? `${formatNumber(value)}${unit ? ` ${unit}` : ''}`;
   const safeValue = Number.isFinite(value) ? value : undefined;
 
   return (
@@ -172,7 +182,7 @@ export default function AnalogGauge(props: AnalogGaugeProps): JSX.Element {
                 fill="#a1a1aa"
                 style={{ fontVariantNumeric: 'tabular-nums' }}
               >
-                {formatNumber(round4(t.tickValue))}
+                {formatTick(t.tickValue)}
               </text>
             </g>
           ))}
@@ -214,7 +224,7 @@ export default function AnalogGauge(props: AnalogGaugeProps): JSX.Element {
           fill="#fafafa"
           style={{ fontVariantNumeric: 'tabular-nums' }}
         >
-          {readout}
+          {displayReadout}
         </text>
       </svg>
     </div>

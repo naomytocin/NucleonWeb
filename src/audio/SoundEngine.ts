@@ -142,6 +142,7 @@ export class SoundEngine {
 
   // Sustained sounds.
   private humOscillator: OscillatorNode | null = null;
+  private humOscillator2: OscillatorNode | null = null; // 100 Hz harmonic
   private turbineOscillator: OscillatorNode | null = null;
   private turbineFilter: BiquadFilterNode | null = null;
   private klaxonOscillator: OscillatorNode | null = null;
@@ -158,6 +159,9 @@ export class SoundEngine {
 
   /** Current RPM used for turbine drone scaling. */
   public turbineRpm = 0;
+
+  /** Current hum intensity (0..1), scaled with plant activity. */
+  public humIntensity = 0.15;
 
   private masterVolume = DEFAULT_MASTER_VOLUME;
   private reverbMix = DEFAULT_REVERB_MIX;
@@ -218,6 +222,9 @@ export class SoundEngine {
       this.oneShotSources.set(sound, new Set<AudioBufferSourceNode>());
     }
 
+    // Start the background hum automatically (procedural room hum)
+    this.playHum();
+
     await this.resume();
   }
 
@@ -252,13 +259,26 @@ export class SoundEngine {
     const output = this.getSoundGain('hum');
     if (!ctx || !output || this.humOscillator) return;
 
-    const osc = ctx.createOscillator();
-    osc.type = 'sine';
-    osc.frequency.value = HUM_FREQUENCY_HZ;
-    osc.connect(output);
-    osc.start();
+    // Primary 50 Hz fundamental
+    const osc1 = ctx.createOscillator();
+    osc1.type = 'sine';
+    osc1.frequency.value = HUM_FREQUENCY_HZ;
+    osc1.connect(output);
 
-    this.humOscillator = osc;
+    // 100 Hz harmonic for richer tone
+    const osc2 = ctx.createOscillator();
+    osc2.type = 'sine';
+    osc2.frequency.value = HUM_FREQUENCY_HZ * 2;
+    const osc2Gain = ctx.createGain();
+    osc2Gain.gain.value = 0.5;
+    osc2.connect(osc2Gain);
+    osc2Gain.connect(output);
+
+    osc1.start();
+    osc2.start();
+
+    this.humOscillator = osc1;
+    this.humOscillator2 = osc2;
   }
 
   /** Stop sustained 50 Hz hum. */
@@ -267,6 +287,11 @@ export class SoundEngine {
     safeStop(this.humOscillator);
     this.humOscillator.disconnect();
     this.humOscillator = null;
+    if (this.humOscillator2) {
+      safeStop(this.humOscillator2);
+      this.humOscillator2.disconnect();
+      this.humOscillator2 = null;
+    }
   }
 
   /**

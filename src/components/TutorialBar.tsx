@@ -16,6 +16,8 @@ export interface TutorialBarProps {
   total: number;
   /** Instruction text for the current step. */
   instruction: string;
+  /** Target element/badge identifier for the current step. */
+  target?: string;
   /** Advance to the next step. */
   onNext?: () => void;
   /** Skip the tutorial. */
@@ -26,6 +28,7 @@ export default function TutorialBar({
   step,
   total,
   instruction,
+  target,
   onNext,
   onSkip,
 }: TutorialBarProps): JSX.Element {
@@ -42,6 +45,13 @@ export default function TutorialBar({
       <span className="shrink-0 font-mono text-[10px] tracking-widest text-zinc-300 tabular-nums">
         Step {step} / {total}
       </span>
+
+      {/* target badge */}
+      {target && (
+        <span className="shrink-0 px-2 py-0.5 text-[10px] font-mono text-amber-300 bg-amber-950/50 border border-amber-500/30 rounded">
+          {target.toUpperCase()}
+        </span>
+      )}
 
       {/* instruction */}
       <p className="flex-1 min-w-0 text-xs font-mono text-zinc-200 leading-snug line-clamp-2">

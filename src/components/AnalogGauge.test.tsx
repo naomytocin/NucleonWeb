@@ -78,13 +78,13 @@ describe('AnalogGauge', () => {
   it('renders hairline tick marks at regular intervals with tabular-nums numeric labels', () => {
     const { container } = renderGauge();
     const ticks = container.querySelectorAll('.tick');
-    expect(ticks.length).toBe(10); // default tickCount
+    expect(ticks.length).toBe(5); // default tickCount
     ticks.forEach((t) => {
       expect(t.tagName.toLowerCase()).toBe('line');
       expect(Number(t.getAttribute('stroke-width'))).toBeLessThanOrEqual(1);
     });
     const labels = container.querySelectorAll('.tick-label');
-    expect(labels.length).toBe(10);
+    expect(labels.length).toBe(5);
     labels.forEach((l) => expect(l.getAttribute('class')).toContain('tabular-nums'));
     // numeric labels from min to max
     expect(labels[0].textContent).toBe('0');
