@@ -1,0 +1,342 @@
+//! React context wiring the deterministic RBMK simulation (`@/sim`) into the
+//! app shell.
+//!
+//! Provides scenario presets, operator controls, time compression, a
+//! fixed-timestep (60 Hz) `requestAnimationFrame` accumulator, and exponential
+//! "actual vs target" smoothing for pump speeds (mcpActual / feedActual).
+
+import React, {
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import type { ReactNode } from "react";
+
+import { Reactor } from "@/sim/reactor";
+import { RBMKParams } from "@/sim/params";
+import { ControlInputs, RodCommand } from "@/sim/state";
+
+// Re-export so consumers can drive rods through `setControl({ rods: [...] })`
+// with `RodCommand` without reaching into `@/sim/state` directly.
+export { RodCommand };
+
+/** Fixed simulation sub-step [s]; target 60 Hz (16.67 ms per frame). */
+const FIXED_DT = 1 / 60;
+/** Smoothing time constant [s] for exponential actual-vs-target tracking. */
+const SMOOTH_TAU = 0.5;
+/** Fallback frame period [ms] when `requestAnimationFrame` is unavailable. */
+const FRAME_MS = 1000 / 60;
+
+/** Number of main circulation pumps. */
+const MCP_COUNT = 8;
+/** Number of feedwater pumps. */
+const FEED_COUNT = 4;
+
+/** Scenario presets understood by `setScenario`. */
+export type ScenarioName = "cold" | "hot" | "power50" | "xenon1986";
+
+/** Value exposed through {@link SimulationContext}. */
+export interface SimulationContextValue {
+  /** The live reactor instance (mutated in place by stepping). */
+  reactor: Reactor;
+  /** Current operator control frame. */
+  controls: ControlInputs;
+  /** Time compression; 1 = real time, 2/5/10 = compressed, 0 = PAUSE. */
+  timeScale: number;
+  /** Name of the last scenario preset applied, or `null`. */
+  scenario: string | null;
+  /** Whether the simulation accumulator is advancing. */
+  isRunning: boolean;
+  /** Smoothed main-circulation-pump speeds [8], exponential approach to target. */
+  mcpActual: number[];
+  /** Smoothed feed-pump speeds [4], exponential approach to target. */
+  feedActual: number[];
+
+  /** Set time compression (1, 2, 5, 10, or 0 for PAUSE). */
+  setTimeScale(scale: number): void;
+  /** Apply a scenario preset, resetting the reactor. */
+  setScenario(name: string): void;
+  /** Merge a partial control frame into `controls`. */
+  setControl(partial: Partial<ControlInputs>): void;
+  /** Pause the simulation (`isRunning = false`). */
+  pause(): void;
+  /** Resume the simulation (`isRunning = true`). */
+  resume(): void;
+  /** Advance the reactor by `dt` seconds with current controls. */
+  step(dt: number): void;
+}
+
+/** Simulation context; `null` outside a {@link SimulationProvider}. */
+export const SimulationContext = React.createContext<SimulationContextValue | null>(
+  null,
+);
+
+/** Access the simulation context; throws outside a {@link SimulationProvider}. */
+export function useSimulation(): SimulationContextValue {
+  const ctx = useContext(SimulationContext);
+  if (ctx === null) {
+    throw new Error("useSimulation must be used within a <SimulationProvider>");
+  }
+  return ctx;
+}
+
+// ---------------------------------------------------------------------------
+// Scenario presets
+// ---------------------------------------------------------------------------
+
+/** Build the reactor for a scenario name; unknown names leave `current`. */
+function scenarioReactor(name: string, current: Reactor): Reactor {
+  switch (name) {
+    case "cold":
+      return Reactor.new_cold_shutdown(RBMKParams.standard());
+    case "hot":
+      return Reactor.new_hot_standby(RBMKParams.standard());
+    case "power50":
+      return Reactor.new_steady_power(RBMKParams.standard(), 0.5);
+    case "xenon1986":
+      return Reactor.new_steady_power(RBMKParams.legacy_1986(), 0.5);
+    default:
+      return current;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Smoothing
+// ---------------------------------------------------------------------------
+
+/**
+ * Exponential approach toward `target`:
+ * `actual += (target - actual) * dt / tau`. Pure; returns a new array.
+ */
+function approach(
+  actual: number[],
+  target: number[],
+  dt: number,
+  tau: number,
+): number[] {
+  const k = tau > 0 ? dt / tau : 1.0;
+  const out = new Array<number>(actual.length);
+  for (let i = 0; i < actual.length; i++) {
+    const t = i < target.length ? target[i] : actual[i];
+    out[i] = actual[i] + (t - actual[i]) * k;
+  }
+  return out;
+}
+
+/** Convert boolean pump switches into a 0/1 target array of length `n`. */
+function boolTarget(switches: boolean[] | undefined, n: number): number[] {
+  const out = new Array<number>(n).fill(0);
+  if (switches) {
+    for (let i = 0; i < n; i++) {
+      out[i] = switches[i] ? 1 : 0;
+    }
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// rAF shims
+// ---------------------------------------------------------------------------
+
+function now(): number {
+  return typeof performance !== "undefined" &&
+    typeof performance.now === "function"
+    ? performance.now()
+    : Date.now();
+}
+
+function scheduleFrame(cb: FrameRequestCallback): number {
+  if (typeof requestAnimationFrame === "function") {
+    return requestAnimationFrame(cb);
+  }
+  return window.setTimeout(() => cb(now()), FRAME_MS);
+}
+
+function cancelFrame(id: number): void {
+  if (typeof cancelAnimationFrame === "function") {
+    cancelAnimationFrame(id);
+  } else {
+    window.clearTimeout(id);
+  }
+}
+
+function zeros(n: number): number[] {
+  return new Array<number>(n).fill(0);
+}
+
+// ---------------------------------------------------------------------------
+// Provider
+// ---------------------------------------------------------------------------
+
+export interface SimulationProviderProps {
+  children: ReactNode;
+}
+
+/** Provides simulation state + actions to the React tree. */
+export function SimulationProvider({ children }: SimulationProviderProps) {
+  const [reactor, setReactor] = useState<Reactor>(() =>
+    Reactor.new_cold_shutdown(RBMKParams.standard()),
+  );
+  const [controls, setControls] = useState<ControlInputs>(() =>
+    ControlInputs.default(),
+  );
+  const [timeScale, setTimeScaleState] = useState<number>(1);
+  const [scenario, setScenarioState] = useState<string | null>(null);
+  const [isRunning, setIsRunning] = useState<boolean>(true);
+
+  // Smoothed actuals (separate from the reactor's own internal smoothing).
+  const [mcpActual, setMcpActual] = useState<number[]>(() => zeros(MCP_COUNT));
+  const [feedActual, setFeedActual] = useState<number[]>(() =>
+    zeros(FEED_COUNT),
+  );
+
+  // Reactor instances are mutated in place; bump a counter so consumers
+  // re-render after `step` / accumulator ticks.
+  const [, setTick] = useState<number>(0);
+  const forceRender = useCallback(() => setTick((t) => t + 1), []);
+
+  // Latest values for the rAF loop without re-subscribing.
+  const reactorRef = useRef<Reactor>(reactor);
+  const controlsRef = useRef<ControlInputs>(controls);
+  const timeScaleRef = useRef<number>(timeScale);
+  const isRunningRef = useRef<boolean>(isRunning);
+
+  useEffect(() => {
+    reactorRef.current = reactor;
+  }, [reactor]);
+  useEffect(() => {
+    controlsRef.current = controls;
+  }, [controls]);
+  useEffect(() => {
+    timeScaleRef.current = timeScale;
+  }, [timeScale]);
+  useEffect(() => {
+    isRunningRef.current = isRunning;
+  }, [isRunning]);
+
+  // ------------------------------------------------------------------
+  // Actions (useState setters wrapped in functions)
+  // ------------------------------------------------------------------
+
+  const setTimeScale = useCallback((scale: number) => {
+    timeScaleRef.current = scale;
+    setTimeScaleState(scale);
+  }, []);
+
+  const setScenario = useCallback((name: string) => {
+    const next = scenarioReactor(name, reactorRef.current);
+    reactorRef.current = next;
+    setReactor(next);
+    setScenarioState(name);
+    // Re-seat smoothed actuals on the new plant's pump state.
+    setMcpActual([...next.s.mcp_n]);
+    setFeedActual([...next.s.feed_n]);
+  }, []);
+
+  const setControl = useCallback((partial: Partial<ControlInputs>) => {
+    setControls((prev) => {
+      // New instance preserving prototype; shallow-merge the partial frame.
+      const next = new ControlInputs();
+      Object.assign(next, prev, partial);
+      return next;
+    });
+  }, []);
+
+  const pause = useCallback(() => {
+    isRunningRef.current = false;
+    setIsRunning(false);
+  }, []);
+
+  const resume = useCallback(() => {
+    isRunningRef.current = true;
+    setIsRunning(true);
+  }, []);
+
+  const step = useCallback((dt: number) => {
+    reactorRef.current.step(dt, controlsRef.current);
+    forceRender();
+  }, [forceRender]);
+
+  // ------------------------------------------------------------------
+  // Fixed-timestep accumulator (target 60 Hz) + smoothing
+  // ------------------------------------------------------------------
+
+  useEffect(() => {
+    let rafId = 0;
+    let cancelled = false;
+    let last = now();
+    let acc = 0; // accumulated sim time [s], scaled by timeScale
+
+    const loop = () => {
+      if (cancelled) return;
+
+      const t = now();
+      const elapsed = Math.max(0, (t - last) / 1000); // real seconds
+      last = t;
+
+      // --- Fixed-timestep accumulator -------------------------------
+      if (isRunningRef.current) {
+        // Multiply accumulated time by timeScale for compression; PAUSE (0)
+        // adds nothing and does not step.
+        acc += elapsed * timeScaleRef.current;
+
+        if (timeScaleRef.current !== 0) {
+          // Fixed 1/60 s sub-steps.
+          while (acc >= FIXED_DT) {
+            reactorRef.current.step(FIXED_DT, controlsRef.current);
+            acc -= FIXED_DT;
+          }
+        }
+      } else {
+        // Not running: don't accumulate.
+        acc = 0;
+      }
+
+      // --- Smooth actual vs target ----------------------------------
+      // actual += (target - actual) * dt / tau
+      const c = controlsRef.current;
+      const mcpTarget = boolTarget(c.mcp_run, MCP_COUNT);
+      const feedTarget = boolTarget(c.feed_pump_run, FEED_COUNT);
+      setMcpActual((prev) => approach(prev, mcpTarget, elapsed, SMOOTH_TAU));
+      setFeedActual((prev) => approach(prev, feedTarget, elapsed, SMOOTH_TAU));
+
+      forceRender();
+
+      rafId = scheduleFrame(loop);
+    };
+
+    rafId = scheduleFrame(loop);
+    return () => {
+      cancelled = true;
+      cancelFrame(rafId);
+    };
+  }, [forceRender]);
+
+  // ------------------------------------------------------------------
+
+  const value: SimulationContextValue = {
+    reactor,
+    controls,
+    timeScale,
+    scenario,
+    isRunning,
+    mcpActual,
+    feedActual,
+    setTimeScale,
+    setScenario,
+    setControl,
+    pause,
+    resume,
+    step,
+  };
+
+  return (
+    <SimulationContext.Provider value={value}>
+      {children}
+    </SimulationContext.Provider>
+  );
+}
+
+export default SimulationProvider;
