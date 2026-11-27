@@ -15,38 +15,38 @@ describe('Synchroscope', () => {
     const { container } = render(<Synchroscope phaseDegrees={0} />);
     const svg = container.querySelector('svg');
     expect(svg).not.toBeNull();
-    expect(svg!.getAttribute('viewBox')).toBe('0 0 140 140');
+    expect(svg!.getAttribute('viewBox')).toBe('0 0 200 175');
     expect(svg!.getAttribute('class')).toContain('w-full');
     expect(svg!.getAttribute('class')).toContain('h-full');
     const circle = container.querySelector('circle');
     expect(circle).not.toBeNull();
-    expect(circle!.getAttribute('cx')).toBe('70');
-    expect(circle!.getAttribute('cy')).toBe('70');
+    expect(circle!.getAttribute('cx')).toBe('100');
+    expect(circle!.getAttribute('cy')).toBe('87.5');
   });
 
-  it('has a single needle: native SVG line locked to center pivot (70, 70)', () => {
+  it('has a single needle: native SVG line locked to center pivot (100, 87.5)', () => {
     const { container } = render(<Synchroscope phaseDegrees={45} />);
     const lines = container.querySelectorAll('line');
     expect(lines.length).toBe(1); // the needle is the only line
     const needle = getNeedle(container);
     expect(needle.tagName.toLowerCase()).toBe('line');
-    expect(needle.getAttribute('x1')).toBe('70');
-    expect(needle.getAttribute('y1')).toBe('70');
+    expect(needle.getAttribute('x1')).toBe('100');
+    expect(needle.getAttribute('y1')).toBe('87.5');
     const transform = needle.getAttribute('transform') ?? '';
-    expect(transform).toMatch(/^rotate\(-?[\d.]+ 70 70\)$/);
+    expect(transform).toMatch(/^rotate\(-?[\d.]+ 100 87.5\)$/);
   });
 
   it('needle angle equals phase difference; 0° = in sync', () => {
     const sync = render(<Synchroscope phaseDegrees={0} />);
-    expect(getNeedle(sync.container).getAttribute('transform')).toBe('rotate(0 70 70)');
+    expect(getNeedle(sync.container).getAttribute('transform')).toBe('rotate(0 100 87.5)');
     sync.unmount();
 
     const pos = render(<Synchroscope phaseDegrees={45} />);
-    expect(getNeedle(pos.container).getAttribute('transform')).toBe('rotate(45 70 70)');
+    expect(getNeedle(pos.container).getAttribute('transform')).toBe('rotate(45 100 87.5)');
     pos.unmount();
 
     const neg = render(<Synchroscope phaseDegrees={-90} />);
-    expect(getNeedle(neg.container).getAttribute('transform')).toBe('rotate(-90 70 70)');
+    expect(getNeedle(neg.container).getAttribute('transform')).toBe('rotate(-90 100 87.5)');
   });
 
   it('has a green zone at 0° and red zones at the edges', () => {

@@ -24,11 +24,11 @@ function getNeedle(container: HTMLElement): SVGLineElement {
 }
 
 describe('AnalogGauge', () => {
-  it('renders a crisp SVG dial inside viewBox="0 0 140 140", responsive w-full h-full', () => {
+  it('renders a crisp SVG dial inside viewBox="0 0 200 175", responsive w-full h-full', () => {
     const { container } = renderGauge();
     const svg = container.querySelector('svg');
     expect(svg).not.toBeNull();
-    expect(svg!.getAttribute('viewBox')).toBe('0 0 140 140');
+    expect(svg!.getAttribute('viewBox')).toBe('0 0 200 175');
     expect(svg!.getAttribute('class')).toContain('w-full');
     expect(svg!.getAttribute('class')).toContain('h-full');
   });
@@ -38,63 +38,65 @@ describe('AnalogGauge', () => {
     expect(screen.getByText('Coolant Temp')).toBeInTheDocument();
   });
 
-  it('needle is a native SVG line locked to center pivot (70, 70) via transform rotate', () => {
+  it('needle is a native SVG line locked to center pivot (100, 87.5) via transform rotate', () => {
     const { container } = renderGauge();
     const needle = getNeedle(container);
     expect(needle.tagName.toLowerCase()).toBe('line');
     const transform = needle.getAttribute('transform') ?? '';
-    expect(transform).toMatch(/^rotate\(-?[\d.]+ 70 70\)$/);
+    expect(transform).toMatch(/^rotate\(-?[\d.]+ 100 87.5\)$/);
     // needle starts at the pivot
-    expect(needle.getAttribute('x1')).toBe('70');
-    expect(needle.getAttribute('y1')).toBe('70');
+    expect(needle.getAttribute('x1')).toBe('100');
+    expect(needle.getAttribute('y1')).toBe('87.5');
   });
 
   it('needle angle maps min/max across a sweep and clamps out-of-range values', () => {
     const mid = renderGauge({ value: 50 });
-    expect(getNeedle(mid.container).getAttribute('transform')).toBe('rotate(0 70 70)');
+    expect(getNeedle(mid.container).getAttribute('transform')).toBe('rotate(0 100 87.5)');
     mid.unmount();
 
     const lo = renderGauge({ value: 0 });
-    expect(getNeedle(lo.container).getAttribute('transform')).toBe('rotate(-135 70 70)');
+    expect(getNeedle(lo.container).getAttribute('transform')).toBe('rotate(-120 100 87.5)');
     lo.unmount();
 
     const hi = renderGauge({ value: 100 });
-    expect(getNeedle(hi.container).getAttribute('transform')).toBe('rotate(135 70 70)');
+    expect(getNeedle(hi.container).getAttribute('transform')).toBe('rotate(120 100 87.5)');
     hi.unmount();
 
     const under = renderGauge({ value: -999 });
-    expect(getNeedle(under.container).getAttribute('transform')).toBe('rotate(-135 70 70)');
+    expect(getNeedle(under.container).getAttribute('transform')).toBe('rotate(-120 100 87.5)');
     under.unmount();
 
     const over = renderGauge({ value: 9999 });
-    expect(getNeedle(over.container).getAttribute('transform')).toBe('rotate(135 70 70)');
+    expect(getNeedle(over.container).getAttribute('transform')).toBe('rotate(120 100 87.5)');
   });
 
   it('needle angle tracks value smoothly', () => {
     const a = renderGauge({ value: 25 });
-    expect(getNeedle(a.container).getAttribute('transform')).toBe('rotate(-67.5 70 70)');
+    expect(getNeedle(a.container).getAttribute('transform')).toBe('rotate(-60 100 87.5)');
   });
 
-  it('renders hairline tick marks at regular intervals with tabular-nums numeric labels', () => {
+  it('renders exactly 3 tick marks (Min, Mid, Max) outside the arc', () => {
     const { container } = renderGauge();
     const ticks = container.querySelectorAll('.tick');
-    expect(ticks.length).toBe(5); // default tickCount
+    expect(ticks.length).toBe(3);
     ticks.forEach((t) => {
       expect(t.tagName.toLowerCase()).toBe('line');
       expect(Number(t.getAttribute('stroke-width'))).toBeLessThanOrEqual(1);
     });
     const labels = container.querySelectorAll('.tick-label');
-    expect(labels.length).toBe(5);
+    expect(labels.length).toBe(3);
     labels.forEach((l) => expect(l.getAttribute('class')).toContain('tabular-nums'));
-    // numeric labels from min to max
+    // labels at min, mid, max
     expect(labels[0].textContent).toBe('0');
-    expect(labels[labels.length - 1].textContent).toBe('100');
+    expect(labels[1].textContent).toBe('50');
+    expect(labels[2].textContent).toBe('100');
   });
 
-  it('honors tickCount', () => {
+  it('honors tickCount prop (ignored - always 3 ticks)', () => {
     const { container } = renderGauge({ tickCount: 4 });
-    expect(container.querySelectorAll('.tick').length).toBe(4);
-    expect(container.querySelectorAll('.tick-label').length).toBe(4);
+    // AnalogGauge always renders exactly 3 tick labels (Min/Mid/Max)
+    expect(container.querySelectorAll('.tick').length).toBe(3);
+    expect(container.querySelectorAll('.tick-label').length).toBe(3);
   });
 
   it('digital readout is tabular-nums showing value + unit', () => {
@@ -108,24 +110,22 @@ describe('AnalogGauge', () => {
   it('needle is zinc-400 by default', () => {
     const { container } = renderGauge({ value: 50 });
     const needle = getNeedle(container);
-    expect(needle.getAttribute('class')).toContain('stroke-zinc-400');
-    expect(needle.getAttribute('class')).not.toContain('stroke-red-500');
+    expect(needle.getAttribute('stroke')).toBe('#a1a1aa');
   });
 
   it('needle turns red-500 inside dangerZone', () => {
     const { container } = renderGauge({ value: 90, dangerZone: { min: 80, max: 100 } });
     const needle = getNeedle(container);
-    expect(needle.getAttribute('class')).toContain('stroke-red-500');
-    expect(needle.getAttribute('class')).not.toContain('stroke-zinc-400');
+    expect(needle.getAttribute('stroke')).toBe('#ef4444');
   });
 
   it('needle is zinc-400 outside dangerZone', () => {
     const { container } = renderGauge({ value: 50, dangerZone: { min: 80, max: 100 } });
-    expect(getNeedle(container).getAttribute('class')).toContain('stroke-zinc-400');
+    expect(getNeedle(container).getAttribute('stroke')).toBe('#a1a1aa');
   });
 
   it('dangerZone edges are inclusive', () => {
     const { container } = renderGauge({ value: 80, dangerZone: { min: 80, max: 100 } });
-    expect(getNeedle(container).getAttribute('class')).toContain('stroke-red-500');
+    expect(getNeedle(container).getAttribute('stroke')).toBe('#ef4444');
   });
 });

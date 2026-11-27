@@ -1,5 +1,5 @@
 import { render } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { ALARM_TILES, AnnunciatorBank } from './AnnunciatorBank';
 
@@ -29,7 +29,7 @@ const EXPECTED_TILES = [
 describe('AnnunciatorBank', () => {
   it('renders 20 alarm tiles', () => {
     const { container } = render(
-      <AnnunciatorBank alarms={{}} onAck={vi.fn()} onSilence={vi.fn()} />,
+      <AnnunciatorBank alarms={{}} />,
     );
 
     const tiles = container.querySelectorAll('[data-alarm]');
@@ -38,7 +38,7 @@ describe('AnnunciatorBank', () => {
 
   it('renders the 20 tiles in order across 4 banks of 5', () => {
     const { container } = render(
-      <AnnunciatorBank alarms={{}} onAck={vi.fn()} onSilence={vi.fn()} />,
+      <AnnunciatorBank alarms={{}} />,
     );
 
     const names = Array.from(

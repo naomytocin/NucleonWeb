@@ -1,22 +1,21 @@
 import type { CSSProperties, JSX } from 'react';
 
 /**
- * AnnunciatorBank — full-width 20-tile Soviet annunciator fascia for the
+ * AnnunciatorBank — compact full-width 20-tile Soviet annunciator fascia for the
  * RBMK-1000 control room.
  *
- * Layout: a flex row of 4 side-by-side dark-bezel banks × 5 backlit alarm
- * tiles (20 tiles total), followed by an ACK / SILENCE control at the end.
- * Each tile is a backlit button: inactive tiles sit dim, active alarms glow.
- * Tile text is `font-mono tabular-nums`. Every tile carries a `data-alarm`
- * attribute holding the alarm name.
+ * Layout: 4 banks × 5 tiles = 20 tiles spanning FULL width of top fascia
+ * (grid-cols-4 gap-1.5). Each tile is a backlit button: inactive tiles sit dim,
+ * active alarms glow. Tile text is `font-mono tabular-nums`. Every tile carries
+ * a `data-alarm` attribute holding the alarm name.
+ *
+ * The separate ACK/SILENCE fascia box has been removed — a compact ACK/SILENCE
+ * pill button is now docked directly inside the top telemetry bar next to
+ * HUD OFF / ESC.
  */
 export interface AnnunciatorBankProps {
   /** Alarm name → active flag. Missing keys are treated as inactive. */
   alarms: Record<string, boolean>;
-  /** Acknowledge callback for the trailing ACK / SILENCE control. */
-  onAck: () => void;
-  /** Silence callback for the trailing ACK / SILENCE control. */
-  onSilence: () => void;
 }
 
 /** The 20 annunciator tiles, in fascia order (4 banks × 5 tiles). */
@@ -59,6 +58,9 @@ const BANKS: readonly (readonly AnnunciatorAlarmName[])[] = Array.from(
     ),
 );
 
+const FASCIA_CLASSES =
+  'w-full grid grid-cols-4 gap-1.5 font-mono tabular-nums';
+
 const BANK_CLASSES = [
   'flex min-w-0 flex-1 basis-0 flex-col gap-1',
   'rounded-md border-2 border-zinc-800 bg-zinc-950 p-1.5',
@@ -89,73 +91,41 @@ const TILE_ON_STYLE: CSSProperties = {
   textShadow: '0 0 6px rgba(255, 255, 255, 0.85)',
 };
 
-const CONTROL_CLASSES = [
-  'inline-flex items-center justify-center',
-  'rounded-[3px] border border-zinc-700 bg-zinc-900 px-3 py-2',
-  'font-mono text-[10px] font-semibold uppercase leading-tight tracking-wide tabular-nums',
-  'text-zinc-200 transition-colors hover:border-red-400 hover:text-red-200',
-  'select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-red-400',
-].join(' ');
-
-export function AnnunciatorBank({
-  alarms,
-  onAck,
-  onSilence,
-}: AnnunciatorBankProps): JSX.Element {
+export function AnnunciatorBank({ alarms }: AnnunciatorBankProps): JSX.Element {
   return (
     <section
       aria-label="RBMK-1000 annunciator bank"
-      className="w-full font-mono tabular-nums"
+      className={FASCIA_CLASSES}
     >
-      <div className="flex w-full flex-row items-stretch gap-2">
-        {BANKS.map((tiles, bankIndex) => (
-          <div
-            key={tiles.join('|')}
-            data-bank={bankIndex + 1}
-            className={BANK_CLASSES}
-          >
-            {tiles.map((name) => {
-              const active = alarms[name] === true;
-              return (
-                <button
-                  key={name}
-                  type="button"
-                  data-alarm={name}
-                  data-active={active ? 'true' : 'false'}
-                  aria-pressed={active}
-                  className={[
-                    TILE_BASE_CLASSES,
-                    active ? TILE_ON_CLASSES : TILE_OFF_CLASSES,
-                  ].join(' ')}
-                  style={active ? TILE_ON_STYLE : TILE_OFF_STYLE}
-                >
-                  <span className="block w-full whitespace-normal break-words">
-                    {name}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        ))}
-
-        {/* Trailing ACK / SILENCE control, after the 20 annunciator tiles. */}
+      {BANKS.map((tiles, bankIndex) => (
         <div
-          data-control="ack-silence"
-          className={`${BANK_CLASSES} justify-center`}
+          key={tiles.join('|')}
+          data-bank={bankIndex + 1}
+          className={BANK_CLASSES}
         >
-          <button
-            type="button"
-            data-action="ack-silence"
-            className={CONTROL_CLASSES}
-            onClick={() => {
-              onAck();
-              onSilence();
-            }}
-          >
-            ACK / SILENCE
-          </button>
+          {tiles.map((name) => {
+            const active = alarms[name] === true;
+            return (
+              <button
+                key={name}
+                type="button"
+                data-alarm={name}
+                data-active={active ? 'true' : 'false'}
+                aria-pressed={active}
+                className={[
+                  TILE_BASE_CLASSES,
+                  active ? TILE_ON_CLASSES : TILE_OFF_CLASSES,
+                ].join(' ')}
+                style={active ? TILE_ON_STYLE : TILE_OFF_STYLE}
+              >
+                <span className="block w-full whitespace-normal break-words">
+                  {name}
+                </span>
+              </button>
+            );
+          })}
         </div>
-      </div>
+      ))}
     </section>
   );
 }
