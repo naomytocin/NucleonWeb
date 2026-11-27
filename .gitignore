@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.turbo/
+*.log
+.DS_Store
+.vite/deps/
+*.png
+*.test.png
+coverage/
+*.tsbuildinfo
+.env.local
+.env.*.local
