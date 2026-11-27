@@ -61,6 +61,8 @@ export interface RBMKCoreCell {
   power: number;
   /** True when this cell is a control-rod position. */
   isRod: boolean;
+  /** True when this cell is inside the circular core radius (active channel). */
+  isActive: boolean;
 }
 
 /** `onCellHover` payload. */
@@ -166,6 +168,14 @@ function hexToRgb(hex: string): RGB {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
+/** Parse an rgb() or hex string into an RGB array. */
+function parseRgbColor(str: string): RGB {
+  if (str.startsWith('#')) return hexToRgb(str);
+  const m = str.match(/rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)/);
+  if (m) return [parseInt(m[1]), parseInt(m[2]), parseInt(m[3])];
+  return [0, 0, 0];
+}
+
 function mix(a: RGB, b: RGB, t: number): RGB {
   const k = clamp(t, 0, 1);
   return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
@@ -230,8 +240,17 @@ function buildCells(
 ): RBMKCoreCell[] {
   const rodMap = rodData ?? buildDefaultRods();
   const cells: RBMKCoreCell[] = [];
+  const CENTER = 14; // center of 29×29 grid (0-indexed)
+  const MAX_RADIUS = 14; // normalized radius 1.0 corresponds to distance 14
   for (let row = 0; row < GRID; row++) {
     for (let col = 0; col < GRID; col++) {
+      // Circular radius mask: cells outside normalized radius 1.0 are
+      // rendered as inactive (dimmed) rather than active core channels.
+      const dr = row - CENTER;
+      const dc = col - CENTER;
+      const dist = Math.sqrt(dr * dr + dc * dc);
+      const isActive = dist <= MAX_RADIUS;
+
       const key = cellKey(row, col);
       const rod = rodMap[key];
       const type = rod ? (rod.type ? String(rod.type) : 'RR') : FUEL_CHANNEL_TYPE;
@@ -248,6 +267,7 @@ function buildCells(
         void: voided,
         power,
         isRod,
+        isActive,
       });
     }
   }
@@ -382,11 +402,24 @@ export function RBMKCore(props: RBMKCoreProps): JSX.Element {
           const insertionPct = clampPct(cell.insertion);
 
           const rod = cell.isRod;
-          const rgb = rod ? rodRgb(cell.type) : null;
-          const fill = rod
-            ? rgbString(mix(rgb ?? CORE_BG, CORE_BG, 0.45))
-            : fuelFill(cell.void, cell.power);
-          const stroke = rod ? rgbString(rgb ?? hexToRgb('#e4e4e7')) : '#27272a';
+          const isActive = cell.isActive;
+          // Compute base fill as RGB array
+          let baseFillRGB: RGB;
+          if (rod) {
+            const rgb = rodRgb(cell.type);
+            baseFillRGB = mix(rgb, CORE_BG, isActive ? 0.45 : 0.15);
+          } else {
+            baseFillRGB = parseRgbColor(fuelFill(cell.void, cell.power));
+          }
+          // Inactive cells (outside circular core) are dimmed via opacity but
+          // still show power/void-based color so tests and visual feedback work.
+          const fillRGB = isActive ? baseFillRGB : mix(baseFillRGB, CORE_BG, 0.6);
+          const fill = rgbString(fillRGB);
+          const stroke = rod
+            ? rgbString(rodRgb(cell.type))
+            : isActive
+              ? '#27272a'
+              : '#18181b';
 
           const className = [
             'rbmk-cell',
@@ -444,7 +477,7 @@ export function RBMKCore(props: RBMKCoreProps): JSX.Element {
             const barH = Math.max(1, s * 0.16);
             const barY = y0 + s - barH - 0.5;
             const fillW = (barW * insertionPct) / 100;
-            const barColor = rgbString(rgb ?? hexToRgb('#e4e4e7'));
+            const barColor = rgbString(rodRgb(cell.type));
             nodes.push(
               <rect
                 key={`${key}::insertion-track`}

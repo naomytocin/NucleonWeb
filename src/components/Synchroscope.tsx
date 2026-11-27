@@ -51,7 +51,8 @@ function arcPath(cx: number, cy: number, radius: number, startAngleDeg: number, 
 function formatNumber(v: number): string {
   if (!Number.isFinite(v)) return '—';
   if (Object.is(v, -0)) return '0';
-  return String(round4(v));
+  const r = Math.round(v * 10) / 10;
+  return r === Math.round(r) ? String(Math.round(r)) : String(r);
 }
 
 export default function Synchroscope(props: SynchroscopeProps): JSX.Element {
