@@ -175,27 +175,27 @@ function rgbString(c: RGB): string {
   return `rgb(${Math.round(c[0])}, ${Math.round(c[1])}, ${Math.round(c[2])})`;
 }
 
-const FUEL_IDLE: RGB = hexToRgb('#0b2a1e'); // dark graphite, idle
-const FUEL_AMBER: RGB = hexToRgb('#b45309'); // warming amber
-const FUEL_HOT: RGB = hexToRgb('#dc2626'); // hot thermal glow
-const VOID_STEAM: RGB = hexToRgb('#1e3a8a'); // coolant void → steam blue
-const CORE_BG: RGB = hexToRgb('#09090b');
+const FUEL_IDLE: RGB = hexToRgb('#3c3836'); // gruvbox bg1 — idle fuel
+const FUEL_WARM: RGB = hexToRgb('#d79921'); // gruvbox yellow-dim — warming
+const FUEL_HOT: RGB = hexToRgb('#cc241d'); // gruvbox red-dim — hot
+const VOID_STEAM: RGB = hexToRgb('#458588'); // gruvbox blue-dim — coolant void
+const CORE_BG: RGB = hexToRgb('#282828'); // gruvbox bg0 — core background
 
 /** Fuel-cell fill: thermal ramp by power intensity + void shift. */
 export function fuelFill(voidPct: number, powerPct: number): string {
   const v = clampPct(voidPct) / 100;
   const p = clampPct(powerPct) / 100;
-  let base = mix(FUEL_IDLE, FUEL_AMBER, p);
+  let base = mix(FUEL_IDLE, FUEL_WARM, p);
   base = mix(base, FUEL_HOT, p * p);
-  base = mix(base, VOID_STEAM, v * 0.35);
+  base = mix(base, VOID_STEAM, v * 0.3);
   return rgbString(base);
 }
 
 const ROD_COLORS: Record<string, RGB> = {
-  RR: hexToRgb('#f59e0b'), // amber — manual control
-  AR: hexToRgb('#22d3ee'), // cyan — automatic regulation
-  USP: hexToRgb('#a78bfa'), // violet — short bottom-entry
-  AZ: hexToRgb('#ef4444'), // red — emergency protection / scram
+  RR: hexToRgb('#d79921'), // gruvbox yellow — manual control
+  AR: hexToRgb('#458588'), // gruvbox blue — automatic regulation
+  USP: hexToRgb('#8f3f71'), // gruvbox purple — short bottom-entry
+  AZ: hexToRgb('#cc241d'), // gruvbox red — emergency protection / scram
 };
 
 function rodRgb(type: string): RGB {
@@ -344,9 +344,10 @@ export function RBMKCore(props: RBMKCoreProps): JSX.Element {
               y={hoveredCell.row * CELL}
               width={VIEW}
               height={CELL}
-              fill="#e4e4e7"
-              fillOpacity={0.06}
+              fill="var(--gruvbox-fg1)"
+              fillOpacity={0.08}
               pointerEvents="none"
+              style={{ fill: 'var(--gruvbox-fg1)' }}
             />
             <rect
               className="rbmk-crosshair-col"
@@ -355,9 +356,10 @@ export function RBMKCore(props: RBMKCoreProps): JSX.Element {
               y={0}
               width={CELL}
               height={VIEW}
-              fill="#e4e4e7"
-              fillOpacity={0.06}
+              fill="var(--gruvbox-fg1)"
+              fillOpacity={0.08}
               pointerEvents="none"
+              style={{ fill: 'var(--gruvbox-fg1)' }}
             />
             <line
               className="rbmk-crosshair-line rbmk-crosshair-line-col"
@@ -365,10 +367,11 @@ export function RBMKCore(props: RBMKCoreProps): JSX.Element {
               y1={0}
               x2={crossX}
               y2={VIEW}
-              stroke="#f8fafc"
+              stroke="var(--gruvbox-fg0)"
               strokeWidth={0.5}
               strokeDasharray="2 2"
               pointerEvents="none"
+              style={{ stroke: 'var(--gruvbox-fg0)' }}
             />
             <line
               className="rbmk-crosshair-line rbmk-crosshair-line-row"
@@ -376,10 +379,11 @@ export function RBMKCore(props: RBMKCoreProps): JSX.Element {
               y1={crossY}
               x2={VIEW}
               y2={crossY}
-              stroke="#f8fafc"
+              stroke="var(--gruvbox-fg0)"
               strokeWidth={0.5}
               strokeDasharray="2 2"
               pointerEvents="none"
+              style={{ stroke: 'var(--gruvbox-fg0)' }}
             />
           </g>
         )}
@@ -444,7 +448,7 @@ export function RBMKCore(props: RBMKCoreProps): JSX.Element {
               height={rect.h}
               rx={CELL_RX}
               fill={fill}
-              stroke={isHovered ? '#f8fafc' : stroke}
+              stroke={isHovered ? 'var(--gruvbox-fg0)' : stroke}
               strokeWidth={isHovered ? 1.2 : 0.5}
               vectorEffect="non-scaling-stroke"
               style={style}

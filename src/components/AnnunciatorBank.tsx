@@ -6,12 +6,14 @@ import type { CSSProperties, JSX } from 'react';
  *
  * Layout: 4 banks × 5 tiles = 20 tiles spanning FULL width of top fascia
  * (grid-cols-4 gap-1.5). Each tile is a backlit button: inactive tiles sit dim,
- * active alarms glow. Tile text is `font-mono tabular-nums`. Every tile carries
- * a `data-alarm` attribute holding the alarm name.
+ * active alarms glow.
  *
- * The separate ACK/SILENCE fascia box has been removed — a compact ACK/SILENCE
- * pill button is now docked directly inside the top telemetry bar next to
- * HUD OFF / ESC.
+ * 3-COLOR SEMANTICS:
+ *   • RED = emergency — blinking pulse, only for critical alarms (AZ-5, scram, etc.)
+ *   • AMBER = warning — steady glow, for caution conditions
+ *   • WHITE = normal / system OK — steady, not blinking, always-on indicators
+ *
+ * Inactive tiles are dim neutral (gray). Only emergency tiles blink.
  */
 export interface AnnunciatorBankProps {
   /** Alarm name → active flag. Missing keys are treated as inactive. */
@@ -45,6 +47,30 @@ export const ALARM_TILES = [
 /** Name of a single annunciator alarm tile. */
 export type AnnunciatorAlarmName = (typeof ALARM_TILES)[number];
 
+/** Which severity class each alarm maps to. */
+const ALARM_SEVERITY: Record<AnnunciatorAlarmName, 'emergency' | 'warning' | 'normal'> = {
+  'AZ-5 SCRAM': 'emergency',
+  'PERIOD < 10S': 'emergency',
+  'POWER HIGH': 'emergency',
+  'VOID COEFF +': 'warning',
+  'XENON PIT': 'warning',
+  'DRUM LVL LOW': 'warning',
+  'DRUM LVL HIGH': 'warning',
+  'DRUM PRESS HI': 'warning',
+  'CORE FLOW LOW': 'warning',
+  'MCP TRIP': 'warning',
+  'FEEDWATER LOW': 'warning',
+  'BRU-K OPEN': 'normal',
+  'TSV CLOSED': 'normal',
+  'TURBINE TRIP': 'warning',
+  'OVERSPEED': 'emergency',
+  'GRID SYNC OK': 'normal',
+  'AR IN AUTO': 'normal',
+  'INTERLOCKS BYP': 'warning',
+  'CONDENSATE OK': 'normal',
+  'CIRC WATER OK': 'normal',
+};
+
 const BANK_COUNT = 4;
 const TILES_PER_BANK = 5;
 
@@ -63,8 +89,9 @@ const FASCIA_CLASSES =
 
 const BANK_CLASSES = [
   'flex min-w-0 flex-1 basis-0 flex-col gap-1',
-  'rounded-md border-2 border-zinc-800 bg-zinc-950 p-1.5',
-  'shadow-[inset_0_0_14px_rgba(0,0,0,0.9)]',
+  'rounded-md border border-zinc-800 bg-zinc-900 p-1.5',
+  'shadow-[inset_0_0_14px_rgba(0,0,0,0.7)]',
+  'backdrop-blur-sm',
 ].join(' ');
 
 const TILE_BASE_CLASSES = [
@@ -72,23 +99,15 @@ const TILE_BASE_CLASSES = [
   'rounded-[3px] border px-1.5 py-1.5 text-center',
   'font-mono text-[10px] font-semibold uppercase leading-tight tracking-wide tabular-nums',
   'transition-[background-color,border-color,box-shadow,color,opacity] duration-150',
-  'select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-red-400',
+  'select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-yellow-400',
 ].join(' ');
 
-/** Inactive backlit tile: dim red, recessed. */
-const TILE_OFF_CLASSES = 'border-[#3a1a1a] bg-[#140808] text-[#8a4a4a] opacity-70';
-
-/** Active backlit tile: bright, glowing. */
-const TILE_ON_CLASSES = 'border-[#ff6b6b] bg-[#c81e1e] text-[#fff7f7] opacity-100';
+/** Inactive backlit tile: dim neutral, recessed. */
+const TILE_OFF_CLASSES =
+  'border-gray-600/50 bg-gray-800/20 text-gray-500 opacity-60';
 
 const TILE_OFF_STYLE: CSSProperties = {
-  boxShadow: 'inset 0 0 6px rgba(0, 0, 0, 0.85)',
-};
-
-const TILE_ON_STYLE: CSSProperties = {
-  boxShadow:
-    '0 0 12px 2px rgba(220, 38, 38, 0.85), inset 0 0 8px rgba(255, 255, 255, 0.25)',
-  textShadow: '0 0 6px rgba(255, 255, 255, 0.85)',
+  boxShadow: 'inset 0 0 6px rgba(0, 0, 0, 0.6)',
 };
 
 export function AnnunciatorBank({ alarms }: AnnunciatorBankProps): JSX.Element {
@@ -105,18 +124,50 @@ export function AnnunciatorBank({ alarms }: AnnunciatorBankProps): JSX.Element {
         >
           {tiles.map((name) => {
             const active = alarms[name] === true;
+            const severity = ALARM_SEVERITY[name] ?? 'normal';
+            let tileClasses: string;
+            let tileStyle: CSSProperties;
+
+            if (!active) {
+              tileClasses = TILE_OFF_CLASSES;
+              tileStyle = TILE_OFF_STYLE;
+            } else if (severity === 'emergency') {
+              tileClasses =
+                'border-red-500 bg-red-900/35 text-gray-900 opacity-100 annunciator-tile-emergency';
+              tileStyle = {
+                boxShadow:
+                  '0 0 18px rgba(251, 73, 52, 0.55), inset 0 0 6px rgba(255, 255, 255, 0.2)',
+                textShadow: '0 0 6px rgba(255, 255, 255, 0.85)',
+              };
+            } else if (severity === 'warning') {
+              tileClasses =
+                'border-yellow-400 bg-yellow-900/25 text-gray-900 opacity-100 annunciator-tile-warning';
+              tileStyle = {
+                boxShadow:
+                  '0 0 14px rgba(250, 189, 47, 0.45), inset 0 0 6px rgba(255, 255, 255, 0.2)',
+                textShadow: '0 0 6px rgba(255, 255, 255, 0.85)',
+              };
+            } else {
+              /* normal — white/bright, steady, not blinking */
+              tileClasses =
+                'border-gray-200 bg-gray-200/15 text-gray-100 opacity-100 annunciator-tile-normal';
+              tileStyle = {
+                boxShadow:
+                  '0 0 10px rgba(251, 241, 199, 0.25), inset 0 0 6px rgba(255, 255, 255, 0.2)',
+                textShadow: '0 0 6px rgba(255, 255, 255, 0.85)',
+              };
+            }
+
             return (
               <button
                 key={name}
                 type="button"
                 data-alarm={name}
                 data-active={active ? 'true' : 'false'}
+                data-severity={severity}
                 aria-pressed={active}
-                className={[
-                  TILE_BASE_CLASSES,
-                  active ? TILE_ON_CLASSES : TILE_OFF_CLASSES,
-                ].join(' ')}
-                style={active ? TILE_ON_STYLE : TILE_OFF_STYLE}
+                className={[TILE_BASE_CLASSES, tileClasses].join(' ')}
+                style={tileStyle}
               >
                 <span className="block w-full whitespace-normal break-words">
                   {name}

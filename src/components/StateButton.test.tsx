@@ -24,27 +24,27 @@ const CASES: Array<{
   {
     state: 'off',
     stateClasses: [
-      'border-red-500/70',
-      'bg-red-950/60',
-      'text-red-200',
-      'shadow-[0_0_10px_rgba(239,68,68,0.22)]',
+      'border-gray-500/60',
+      'bg-gray-800/40',
+      'text-gray-300',
+      'shadow-[0_0_8px_rgba(0,0,0,0.4)]',
     ],
     dotClasses: [
       'inline-block',
       'w-2',
       'h-2',
       'rounded-full',
-      'bg-red-500',
-      'shadow-[0_0_6px_rgba(239,68,68,0.6)]',
+      'bg-gray-500',
+      'shadow-[0_0_5px_rgba(168,153,132,0.5)]',
     ],
     isLightSource: false,
   },
   {
     state: 'transitioning',
     stateClasses: [
-      'border-amber-400',
-      'bg-amber-950/80',
-      'text-amber-200',
+      'border-yellow-400',
+      'bg-yellow-900/70',
+      'text-gray-900',
       'shadow-[0_0_14px_rgba(250,204,21,0.5)]',
       'amber-step-blink',
     ],
@@ -53,7 +53,7 @@ const CASES: Array<{
       'w-2',
       'h-2',
       'rounded-full',
-      'bg-amber-400',
+      'bg-yellow-400',
       'shadow-[0_0_6px_rgba(250,204,21,0.6)]',
     ],
     isLightSource: true,
@@ -61,18 +61,37 @@ const CASES: Array<{
   {
     state: 'on',
     stateClasses: [
-      'border-emerald-400/75',
-      'bg-emerald-950/60',
-      'text-emerald-200',
-      'shadow-[0_0_12px_rgba(16,185,129,0.32)]',
+      'border-green-400/75',
+      'bg-green-900/55',
+      'text-gray-900',
+      'shadow-[0_0_12px_rgba(184,187,38,0.35)]',
     ],
     dotClasses: [
       'inline-block',
       'w-2',
       'h-2',
       'rounded-full',
-      'bg-emerald-400',
-      'shadow-[0_0_6px_rgba(16,185,129,0.6)]',
+      'bg-green-400',
+      'shadow-[0_0_6px_rgba(184,187,38,0.6)]',
+    ],
+    isLightSource: true,
+  },
+  {
+    state: 'emergency',
+    stateClasses: [
+      'border-red-500',
+      'bg-red-900/70',
+      'text-gray-900',
+      'shadow-[0_0_16px_rgba(251,73,52,0.55)]',
+      'red-pulse',
+    ],
+    dotClasses: [
+      'inline-block',
+      'w-2',
+      'h-2',
+      'rounded-full',
+      'bg-red-500',
+      'shadow-[0_0_8px_rgba(251,73,52,0.7)]',
     ],
     isLightSource: true,
   },
@@ -110,5 +129,7 @@ describe('StateButton', () => {
     expect(style).toContain(
       'animation: amber-step-blink 0.35s steps(1, end) infinite;',
     );
+    expect(style).toContain('@keyframes red-pulse');
+    expect(style).toContain('animation: red-pulse 1.5s ease-in-out infinite alternate;');
   });
 });

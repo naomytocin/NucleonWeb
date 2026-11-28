@@ -1,0 +1,569 @@
+/* ============================================================================
+   NucleonWeb — RBMK-1000 Control Room Design System
+   Gruvbox theme system: obsidian canvas, frosted instrument panels,
+   retrofuturistic soft acrylic backlight glows, crisp monospace numerals.
+   ============================================================================ */
+
+/* ── Gruvbox Dark (default) ── */
+[data-theme="gruvbox-dark"], :root {
+  --gruvbox-bg0-hard: #1d2021;
+  --gruvbox-bg0: #282828;
+  --gruvbox-bg1: #3c3836;
+  --gruvbox-bg2: #504945;
+  --gruvbox-bg3: #665c54;
+  --gruvbox-bg4: #7c6f64;
+  --gruvbox-fg0: #fbf1c7;
+  --gruvbox-fg1: #ebdbb2;
+  --gruvbox-fg2: #d5c4a1;
+  --gruvbox-fg3: #bdae93;
+  --gruvbox-fg4: #a89984;
+  --gruvbox-red: #fb4934;
+  --gruvbox-red-dim: #cc241d;
+  --gruvbox-green: #b8bb26;
+  --gruvbox-green-dim: #98971a;
+  --gruvbox-yellow: #fabd2f;
+  --gruvbox-yellow-dim: #d79921;
+  --gruvbox-blue: #83a598;
+  --gruvbox-blue-dim: #458588;
+  --gruvbox-purple: #b16286;
+  --gruvbox-purple-dim: #8f3f71;
+  --gruvbox-aqua: #8ec07c;
+  --gruvbox-aqua-dim: #689d6a;
+  --gruvbox-orange: #fe8019;
+  --gruvbox-orange-dim: #d65d0e;
+
+  /* Derived semantic colors */
+  --color-bg: var(--gruvbox-bg0);
+  --color-bg-panel: var(--gruvbox-bg1);
+  --color-bg-panel-hover: var(--gruvbox-bg2);
+  --color-bg-deep: var(--gruvbox-bg0-hard);
+  --color-fg: var(--gruvbox-fg0);
+  --color-fg-secondary: var(--gruvbox-fg1);
+  --color-fg-muted: var(--gruvbox-fg3);
+  --color-fg-dim: var(--gruvbox-fg4);
+
+  /* State colors — color discipline: red = emergency only */
+  --color-state-off: var(--gruvbox-fg4);
+  --color-state-transitioning: var(--gruvbox-yellow);
+  --color-state-on: var(--gruvbox-green);
+  --color-state-emergency: var(--gruvbox-red);
+
+  /* Accent colors */
+  --color-accent-red: var(--gruvbox-red);
+  --color-accent-amber: var(--gruvbox-yellow);
+  --color-accent-emerald: var(--gruvbox-green);
+  --color-accent-blue: var(--gruvbox-blue);
+  --color-accent-purple: var(--gruvbox-purple);
+  --color-accent-aqua: var(--gruvbox-aqua);
+  --color-accent-orange: var(--gruvbox-orange);
+
+  /* Glass/glow effects */
+  --color-glass-bg: rgba(40, 40, 40, 0.92);
+  --color-glass-border: rgba(251, 241, 199, 0.08);
+  --color-glow-red: rgba(251, 73, 52, 0.45);
+  --color-glow-yellow: rgba(250, 189, 47, 0.45);
+  --color-glow-green: rgba(184, 187, 38, 0.45);
+  --color-glow-blue: rgba(131, 165, 152, 0.45);
+  --color-glow-white: rgba(251, 241, 199, 0.35);
+
+  /* Legacy aliases for backward compat */
+  --color-obsidian: var(--gruvbox-bg0);
+  --color-obsidian-deep: var(--gruvbox-bg0-hard);
+  --color-obsidian-light: var(--gruvbox-bg1);
+  --color-panel-bg: var(--gruvbox-bg1);
+  --color-panel-border: var(--gruvbox-bg2);
+  --color-panel-hover: var(--gruvbox-bg2);
+  --color-panel-active: var(--gruvbox-bg3);
+  --color-text-primary: var(--gruvbox-fg0);
+  --color-text-secondary: var(--gruvbox-fg1);
+  --color-text-muted: var(--gruvbox-fg3);
+  --color-text-dim: var(--gruvbox-fg4);
+  --color-accent-red-legacy: var(--gruvbox-red);
+  --color-accent-amber-legacy: var(--gruvbox-yellow);
+  --color-accent-emerald-legacy: var(--gruvbox-green);
+  --color-accent-cyan: var(--gruvbox-blue);
+  --color-accent-violet: var(--gruvbox-purple);
+  --color-state-off-legacy: var(--gruvbox-fg4);
+  --color-state-transitioning-legacy: var(--gruvbox-yellow);
+  --color-state-on-legacy: var(--gruvbox-green);
+  --color-glass-bg-legacy: rgba(40, 40, 40, 0.92);
+  --color-glass-border-legacy: rgba(251, 241, 199, 0.08);
+  --color-glow-red-legacy: rgba(251, 73, 52, 0.45);
+  --color-glow-amber-legacy: rgba(250, 189, 47, 0.45);
+  --color-glow-emerald-legacy: rgba(184, 187, 38, 0.45);
+  --color-glow-white-legacy: rgba(251, 241, 199, 0.35);
+}
+
+/* ── Gruvbox Light ── */
+[data-theme="gruvbox-light"] {
+  --gruvbox-bg0-hard: #f9f5d7;
+  --gruvbox-bg0: #fbf1c7;
+  --gruvbox-bg1: #ebdbb2;
+  --gruvbox-bg2: #d5c4a1;
+  --gruvbox-bg3: #bdae93;
+  --gruvbox-bg4: #a89984;
+  --gruvbox-fg0: #3c3836;
+  --gruvbox-fg1: #504945;
+  --gruvbox-fg2: #665c54;
+  --gruvbox-fg3: #7c6f64;
+  --gruvbox-fg4: #928374;
+  --gruvbox-red: #cc241d;
+  --gruvbox-red-dim: #9d0006;
+  --gruvbox-green: #98971a;
+  --gruvbox-green-dim: #79740e;
+  --gruvbox-yellow: #d79921;
+  --gruvbox-yellow-dim: #b57614;
+  --gruvbox-blue: #458588;
+  --gruvbox-blue-dim: #076678;
+  --gruvbox-purple: #8f3f71;
+  --gruvbox-purple-dim: #8f3f71;
+  --gruvbox-aqua: #689d6a;
+  --gruvbox-aqua-dim: #427b58;
+  --gruvbox-orange: #d65d0e;
+  --gruvbox-orange-dim: #af3a03;
+
+  --color-bg: var(--gruvbox-bg0);
+  --color-bg-panel: var(--gruvbox-bg1);
+  --color-bg-panel-hover: var(--gruvbox-bg2);
+  --color-bg-deep: var(--gruvbox-bg0-hard);
+  --color-fg: var(--gruvbox-fg0);
+  --color-fg-secondary: var(--gruvbox-fg1);
+  --color-fg-muted: var(--gruvbox-fg3);
+  --color-fg-dim: var(--gruvbox-fg4);
+
+  --color-state-off: var(--gruvbox-fg4);
+  --color-state-transitioning: var(--gruvbox-yellow);
+  --color-state-on: var(--gruvbox-green);
+  --color-state-emergency: var(--gruvbox-red);
+
+  --color-accent-red: var(--gruvbox-red);
+  --color-accent-amber: var(--gruvbox-yellow);
+  --color-accent-emerald: var(--gruvbox-green);
+  --color-accent-blue: var(--gruvbox-blue);
+  --color-accent-purple: var(--gruvbox-purple);
+  --color-accent-aqua: var(--gruvbox-aqua);
+  --color-accent-orange: var(--gruvbox-orange);
+
+  --color-glass-bg: rgba(251, 241, 199, 0.92);
+  --color-glass-border: rgba(60, 56, 54, 0.08);
+  --color-glow-red: rgba(204, 36, 29, 0.45);
+  --color-glow-yellow: rgba(215, 153, 33, 0.45);
+  --color-glow-green: rgba(152, 151, 26, 0.45);
+  --color-glow-blue: rgba(69, 133, 136, 0.45);
+  --color-glow-white: rgba(60, 56, 54, 0.35);
+
+  --color-obsidian: var(--gruvbox-bg0);
+  --color-obsidian-deep: var(--gruvbox-bg0-hard);
+  --color-obsidian-light: var(--gruvbox-bg1);
+  --color-panel-bg: var(--gruvbox-bg1);
+  --color-panel-border: var(--gruvbox-bg2);
+  --color-panel-hover: var(--gruvbox-bg2);
+  --color-panel-active: var(--gruvbox-bg3);
+  --color-text-primary: var(--gruvbox-fg0);
+  --color-text-secondary: var(--gruvbox-fg1);
+  --color-text-muted: var(--gruvbox-fg3);
+  --color-text-dim: var(--gruvbox-fg4);
+}
+
+/* ── Base layout ── */
+html, body, #root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background: var(--color-bg);
+  color: var(--color-fg);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ── Pixel-matrix background pattern ── */
+.pixel-matrix {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(1px 1px at 2px 2px, var(--color-text-dim) 1px, transparent 0),
+    radial-gradient(1px 1px at 6px 6px, var(--color-text-dim) 0.5px, transparent 0);
+  background-size: 8px 8px;
+  background-position: 0 0, 4px 4px;
+  background-attachment: fixed;
+  opacity: 0.15;
+}
+
+/* ── Instrument panel ── */
+.instrument-panel {
+  background: var(--color-glass-bg);
+  border: 1px solid var(--color-glass-border);
+  box-shadow:
+    inset 0 1px 0 0 rgba(251, 241, 199, 0.05),
+    0 0 0 1px rgba(251, 241, 199, 0.02);
+}
+
+.instrument-panel:hover {
+  box-shadow:
+    inset 0 1px 0 0 rgba(251, 241, 199, 0.08),
+    0 0 0 1px rgba(251, 241, 199, 0.04);
+}
+
+/* ── 3-State Backlit Button ── */
+.state-button {
+  @apply font-mono border rounded px-4 py-2 text-sm transition-all focus:outline-none focus:ring-2 cursor-pointer;
+  border-width: 1px;
+  border-radius: 0.25rem;
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+}
+
+/* OFF state: neutral dim (not red — red is for emergency only) */
+.state-button-off {
+  border-color: rgba(168, 153, 132, 0.60);
+  background-color: rgba(102, 92, 84, 0.25);
+  color: var(--gruvbox-fg3);
+  box-shadow: 0 0 8px rgba(0, 0, 0, 0.4);
+}
+
+.state-button-off .status-dot {
+  background-color: var(--gruvbox-fg4);
+  box-shadow: 0 0 5px rgba(168, 153, 132, 0.5);
+}
+
+/* TRANSITIONING state: amber */
+.state-button-transitioning {
+  border-color: var(--gruvbox-yellow);
+  background-color: rgba(250, 189, 47, 0.75);
+  color: var(--gruvbox-bg0);
+  box-shadow: 0 0 14px rgba(250, 189, 47, 0.5);
+  animation: amber-step-blink 0.35s steps(1, end) infinite;
+}
+
+.state-button-transitioning .status-dot {
+  background-color: var(--gruvbox-yellow);
+  box-shadow: 0 0 6px rgba(250, 189, 47, 0.6);
+}
+
+/* ON state: green */
+.state-button-on {
+  border-color: var(--gruvbox-green);
+  background-color: rgba(184, 187, 38, 0.55);
+  color: var(--gruvbox-bg0);
+  box-shadow: 0 0 12px rgba(184, 187, 38, 0.35);
+}
+
+.state-button-on .status-dot {
+  background-color: var(--gruvbox-green);
+  box-shadow: 0 0 6px rgba(184, 187, 38, 0.6);
+}
+
+/* EMERGENCY state: red — ONLY for AZ-5 / scram */
+.state-button-emergency {
+  border-color: var(--gruvbox-red);
+  background-color: rgba(251, 73, 52, 0.75);
+  color: var(--gruvbox-bg0);
+  box-shadow: 0 0 16px rgba(251, 73, 52, 0.55);
+  animation: red-pulse 1.5s ease-in-out infinite alternate;
+}
+
+.state-button-emergency .status-dot {
+  background-color: var(--gruvbox-red);
+  box-shadow: 0 0 8px rgba(251, 73, 52, 0.7);
+}
+
+/* Tactile press state */
+.state-button:active {
+  transform: translateY(1.5px) scale(0.985);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.6);
+}
+
+/* Status dot */
+.status-dot {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 9999px;
+}
+
+/* Red pulse animation for emergency */
+@keyframes red-pulse {
+  0% { box-shadow: 0 0 12px rgba(251, 73, 52, 0.5); }
+  100% { box-shadow: 0 0 24px rgba(251, 73, 52, 0.8); }
+}
+
+/* Tabular numerals */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+}
+
+/* Gauge styles */
+.analog-gauge-dial {
+  fill: var(--color-bg);
+  stroke: var(--color-glass-border);
+  stroke-width: 1;
+}
+
+.analog-gauge-needle {
+  stroke: var(--color-text-muted);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.analog-gauge-needle-danger {
+  stroke: var(--gruvbox-red);
+}
+
+.analog-gauge-hub {
+  fill: var(--gruvbox-fg1);
+  stroke: var(--gruvbox-bg0-hard);
+  stroke-width: 1;
+}
+
+.analog-gauge-tick {
+  stroke: var(--color-text-muted);
+  stroke-width: 1;
+}
+
+.analog-gauge-tick-label {
+  fill: var(--color-text-muted);
+  font-size: 7px;
+  font-variant-numeric: tabular-nums;
+}
+
+.analog-gauge-label {
+  fill: var(--gruvbox-fg1);
+  font-size: 9px;
+}
+
+.analog-gauge-readout {
+  fill: var(--gruvbox-fg0);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Synchroscope styles */
+.synchro-zone-green {
+  fill: none;
+  stroke: var(--gruvbox-green);
+  stroke-width: 4;
+}
+
+.synchro-zone-red {
+  fill: none;
+  stroke: var(--gruvbox-red);
+  stroke-width: 4;
+}
+
+.synchro-marker {
+  fill: var(--gruvbox-green);
+}
+
+.synchro-name {
+  fill: var(--gruvbox-fg1);
+  font-size: 8px;
+}
+
+/* RBMK Core styles */
+.rbmk-cell {
+  transition: all 0.15s;
+  vector-effect: non-scaling-stroke;
+}
+
+.rbmk-cell-fuel {
+  stroke: var(--gruvbox-bg2);
+  stroke-width: 0.5;
+}
+
+.rbmk-cell-rod {
+  stroke: var(--gruvbox-bg2);
+  stroke-width: 0.5;
+}
+
+.rbmk-cell:hover,
+.rbmk-hovered {
+  stroke: var(--gruvbox-fg0);
+  stroke-width: 1.2;
+}
+
+.rbmk-in-row,
+.rbmk-in-col {
+  opacity: 0.7;
+}
+
+.rbmk-crosshair-row,
+.rbmk-crosshair-col {
+  fill: color-mix(in srgb, var(--gruvbox-fg0) 8%, transparent);
+  pointer-events: none;
+}
+
+.rbmk-crosshair-line-row,
+.rbmk-crosshair-line-col {
+  stroke: color-mix(in srgb, var(--gruvbox-fg0) 35%, transparent);
+  stroke-width: 0.5;
+  stroke-dasharray: 2 2;
+  pointer-events: none;
+}
+
+.rbmk-insertion-track {
+  fill: var(--gruvbox-bg0-hard);
+  stroke: var(--gruvbox-bg3);
+  stroke-width: 0.25;
+  pointer-events: none;
+}
+
+.rbmk-insertion {
+  pointer-events: none;
+}
+
+.rbmk-tooltip {
+  position: absolute;
+  z-index: 50;
+  min-width: 150px;
+  border-radius: 0.375rem;
+  border: 1px solid var(--color-glass-border);
+  background-color: color-mix(in srgb, var(--color-bg-panel) 95%, transparent);
+  padding: 0.5rem 0.625rem;
+  font-size: 0.625rem;
+  line-height: 1.4;
+  color: var(--color-fg);
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3), 0 4px 6px -4px rgba(0, 0, 0, 0.3);
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Annunciator tiles — 3-color semantics: red=emergency blinking, amber=warning, white=normal */
+.annunciator-tile-off {
+  border-color: rgba(102, 92, 84, 0.50);
+  background-color: rgba(102, 92, 84, 0.15);
+  color: var(--gruvbox-fg4);
+  opacity: 0.6;
+  box-shadow: inset 0 0 6px rgba(0, 0, 0, 0.6);
+}
+
+.annunciator-tile-normal {
+  /* White = normal/system OK, steady, not blinking */
+  border-color: var(--gruvbox-fg1);
+  background-color: rgba(251, 241, 199, 0.15);
+  color: var(--gruvbox-fg0);
+  opacity: 1;
+  box-shadow: 0 0 10px rgba(251, 241, 199, 0.25), inset 0 0 6px rgba(255, 255, 255, 0.2);
+}
+
+.annunciator-tile-warning {
+  /* Amber = warning, steady glow */
+  border-color: var(--gruvbox-yellow);
+  background-color: rgba(250, 189, 47, 0.25);
+  color: var(--gruvbox-bg0);
+  opacity: 1;
+  box-shadow: 0 0 14px rgba(250, 189, 47, 0.45), inset 0 0 6px rgba(255, 255, 255, 0.2);
+}
+
+.annunciator-tile-emergency {
+  /* Red = emergency, blinking */
+  border-color: var(--gruvbox-red);
+  background-color: rgba(251, 73, 52, 0.35);
+  color: var(--gruvbox-bg0);
+  opacity: 1;
+  box-shadow: 0 0 18px rgba(251, 73, 52, 0.55), inset 0 0 6px rgba(255, 255, 255, 0.2);
+  animation: red-pulse 1.2s ease-in-out infinite alternate;
+}
+
+/* Tutorial highlight — glows around the target element */
+.tutorial-target {
+  position: relative;
+  animation: tutorial-pulse 2s ease-in-out infinite;
+}
+
+.tutorial-target::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+  border: 2px solid var(--gruvbox-yellow);
+  box-shadow: 0 0 20px rgba(250, 189, 47, 0.6);
+  pointer-events: none;
+  animation: tutorial-ring 2s ease-in-out infinite;
+}
+
+@keyframes tutorial-ring {
+  0% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.15); opacity: 0.6; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes tutorial-pulse {
+  0%, 100% { box-shadow: 0 0 12px rgba(250, 189, 47, 0.4); }
+  50% { box-shadow: 0 0 24px rgba(250, 189, 47, 0.8); }
+}
+
+/* AZ-5 cover — physical cover over mushroom button */
+.az5-cover {
+  position: relative;
+  width: 6rem;
+  height: 6rem;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 30%, var(--gruvbox-bg2), var(--gruvbox-bg0-hard));
+  border: 2px solid var(--gruvbox-bg3);
+  box-shadow:
+    inset 0 2px 4px rgba(251, 241, 199, 0.1),
+    0 8px 16px rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.1s;
+}
+
+.az5-cover:active {
+  transform: translateY(2px) scale(0.98);
+}
+
+.az5-cover-latch {
+  position: absolute;
+  top: -0.5rem;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 1.5rem;
+  height: 0.75rem;
+  background: var(--gruvbox-bg1);
+  border: 1px solid var(--gruvbox-bg3);
+  border-radius: 0 0 0.25rem 0.25rem;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.4);
+}
+
+.az5-mushroom {
+  width: 4.5rem;
+  height: 4.5rem;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fca5a5, #991b1b);
+  border: 3px solid #7f1d1d;
+  box-shadow:
+    inset 0 3px 6px rgba(251, 241, 199, 0.2),
+    0 4px 8px rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.az5-mushroom.pressed {
+  transform: scale(0.92);
+  background: radial-gradient(circle at 35% 35%, #ef4444, #7f1d1d);
+}
+
+/* Alert blink animation */
+@keyframes amber-step-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0.2; }
+}
+
+.amber-step-blink {
+  animation: amber-step-blink 0.35s steps(1, end) infinite;
+}
+
+/* Theme transition */
+[data-theme] {
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
