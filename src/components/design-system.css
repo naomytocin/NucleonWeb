@@ -92,6 +92,15 @@
   --color-glow-amber-legacy: rgba(250, 189, 47, 0.45);
   --color-glow-emerald-legacy: rgba(184, 187, 38, 0.45);
   --color-glow-white-legacy: rgba(251, 241, 199, 0.35);
+
+  /* Tailwind v4 color aliases for arbitrary values */
+  --color-bg2: var(--gruvbox-bg2);
+  --color-bg0: var(--gruvbox-bg0);
+  --color-fg4: var(--gruvbox-fg4);
+  --color-fg0: var(--gruvbox-fg0);
+  --color-yellow: var(--gruvbox-yellow);
+  --color-green: var(--gruvbox-green);
+  --color-red: var(--gruvbox-red);
 }
 
 /* ── Gruvbox Light ── */
@@ -163,6 +172,15 @@
   --color-text-secondary: var(--gruvbox-fg1);
   --color-text-muted: var(--gruvbox-fg3);
   --color-text-dim: var(--gruvbox-fg4);
+
+  /* Tailwind v4 color aliases for arbitrary values */
+  --color-bg2: var(--gruvbox-bg2);
+  --color-bg0: var(--gruvbox-bg0);
+  --color-fg4: var(--gruvbox-fg4);
+  --color-fg0: var(--gruvbox-fg0);
+  --color-yellow: var(--gruvbox-yellow);
+  --color-green: var(--gruvbox-green);
+  --color-red: var(--gruvbox-red);
 }
 
 /* ── Base layout ── */
@@ -566,4 +584,98 @@ html, body, #root {
 /* Theme transition */
 [data-theme] {
   transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+/* ── Lever controls ── */
+.lever-control {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 44px;
+}
+
+.lever-label {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+  font-size: 9px;
+  text-align: center;
+  color: var(--gruvbox-fg3);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.lever-track {
+  position: relative;
+  width: 18px;
+  height: 72px;
+  border-radius: 9px;
+  border: 1px solid var(--gruvbox-bg3);
+  background: var(--gruvbox-bg0-hard);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.6);
+  cursor: pointer;
+}
+
+.lever-handle {
+  position: absolute;
+  left: 50%;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1px solid var(--gruvbox-fg4);
+  background: var(--gruvbox-fg4);
+  color: var(--gruvbox-bg0);
+  transform: translate(-50%, 50%);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.4);
+  transition: transform 0.2s ease-out;
+}
+
+.lever-handle-on {
+  transform: translate(-50%, -50%);
+  background: var(--gruvbox-fg0);
+  border-color: var(--gruvbox-fg0);
+  color: var(--gruvbox-bg0-hard);
+}
+
+.lever-handle-transitioning {
+  transform: translate(-50%, 0);
+  background: var(--gruvbox-fg1);
+  border-color: var(--gruvbox-fg1);
+  color: var(--gruvbox-bg0-hard);
+  animation: lever-move 0.3s ease-out;
+}
+
+.lever-bar-track {
+  width: 8px;
+  height: 72px;
+  border-radius: 4px;
+  border: 1px solid var(--gruvbox-bg3);
+  background: var(--gruvbox-bg0-hard);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.4);
+  margin-top: 4px;
+  overflow: hidden;
+}
+
+.lever-bar-fill {
+  width: 100%;
+  transition: height 0.3s ease-out, background-color 0.2s ease;
+}
+
+.lever-bar-fill-off {
+  height: 0%;
+  background: var(--gruvbox-bg3);
+}
+
+.lever-bar-fill-on {
+  height: 100%;
+  background: var(--gruvbox-green);
+}
+
+.lever-bar-fill-transitioning {
+  height: 50%;
+  background: var(--gruvbox-yellow);
+}
+
+@keyframes lever-move {
+  0% { transform: translate(-50%, 50%); }
+  100% { transform: translate(-50%, -50%); }
 }

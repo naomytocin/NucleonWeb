@@ -8,6 +8,8 @@ export { default as RBMKCore } from './RBMKCore';
 export type { RBMKCoreProps } from './RBMKCore';
 export { default as Synchroscope } from './Synchroscope';
 export type { SynchroscopeProps } from './Synchroscope';
+export { default as Lever } from './Lever';
+export type { LeverProps, LeverState } from './Lever';
 export { default as StateButton } from './StateButton';
 export type { StateButtonProps, StateButtonState } from './StateButton';
 export { ErrorBoundary } from './ErrorBoundary';

@@ -5,95 +5,85 @@ import { StateButton, type StateButtonState } from './StateButton';
 
 const BASE_CLASSES = [
   'font-mono',
-  'border',
   'rounded',
-  'px-4',
-  'py-2',
-  'text-sm',
+  'px-2.5',
+  'py-1',
+  'text-[10px]',
   'transition-all',
+  'duration-100',
   'focus:outline-none',
-  'focus:ring-2',
+  'focus:ring-0',
+  'cursor-pointer',
+  'select-none',
 ];
 
 const CASES: Array<{
   state: StateButtonState;
   stateClasses: string[];
   dotClasses: string[];
-  isLightSource: boolean;
 }> = [
   {
     state: 'off',
     stateClasses: [
-      'border-gray-500/60',
-      'bg-gray-800/40',
-      'text-gray-300',
-      'shadow-[0_0_8px_rgba(0,0,0,0.4)]',
+      'bg-bg2/40',
+      'text-fg4',
+      'shadow-[inset_0_1px_0_rgba(251,241,199,0.08)]',
     ],
     dotClasses: [
-      'inline-block',
-      'w-2',
-      'h-2',
+      'w-1.5',
+      'h-1.5',
       'rounded-full',
-      'bg-gray-500',
-      'shadow-[0_0_5px_rgba(168,153,132,0.5)]',
+      'bg-fg4',
+      'shadow-[0_0_4px_rgba(168,153,132,0.5)]',
     ],
-    isLightSource: false,
   },
   {
     state: 'transitioning',
     stateClasses: [
-      'border-yellow-400',
-      'bg-yellow-900/70',
-      'text-gray-900',
-      'shadow-[0_0_14px_rgba(250,204,21,0.5)]',
+      'bg-yellow/20',
+      'text-fg0',
+      'shadow-[0_0_10px_rgba(250,189,47,0.4)]',
       'amber-step-blink',
     ],
     dotClasses: [
-      'inline-block',
-      'w-2',
-      'h-2',
+      'w-1.5',
+      'h-1.5',
       'rounded-full',
-      'bg-yellow-400',
-      'shadow-[0_0_6px_rgba(250,204,21,0.6)]',
+      'bg-yellow',
+      'shadow-[0_0_5px_rgba(250,189,47,0.6)]',
+      'amber-step-blink',
     ],
-    isLightSource: true,
   },
   {
     state: 'on',
     stateClasses: [
-      'border-green-400/75',
-      'bg-green-900/55',
-      'text-gray-900',
-      'shadow-[0_0_12px_rgba(184,187,38,0.35)]',
+      'bg-green/20',
+      'text-fg0',
+      'shadow-[0_0_8px_rgba(184,187,38,0.3)]',
     ],
     dotClasses: [
-      'inline-block',
-      'w-2',
-      'h-2',
+      'w-1.5',
+      'h-1.5',
       'rounded-full',
-      'bg-green-400',
-      'shadow-[0_0_6px_rgba(184,187,38,0.6)]',
+      'bg-green',
+      'shadow-[0_0_5px_rgba(184,187,38,0.6)]',
     ],
-    isLightSource: true,
   },
   {
     state: 'emergency',
     stateClasses: [
-      'border-red-500',
-      'bg-red-900/70',
-      'text-gray-900',
-      'shadow-[0_0_16px_rgba(251,73,52,0.55)]',
+      'bg-red/20',
+      'text-fg0',
+      'shadow-[0_0_12px_rgba(251,73,52,0.4)]',
       'red-pulse',
     ],
     dotClasses: [
-      'inline-block',
-      'w-2',
-      'h-2',
+      'w-1.5',
+      'h-1.5',
       'rounded-full',
-      'bg-red-500',
-      'shadow-[0_0_8px_rgba(251,73,52,0.7)]',
+      'bg-red',
+      'shadow-[0_0_6px_rgba(251,73,52,0.7)]',
     ],
-    isLightSource: true,
   },
 ];
 
@@ -111,10 +101,6 @@ describe('StateButton', () => {
       expect(button.classList.contains(className)).toBe(true);
     }
 
-    expect(button.hasAttribute('data-light-source')).toBe(
-      testCase.isLightSource,
-    );
-
     const dot = button.querySelector('span[aria-hidden="true"]');
     expect(dot).not.toBeNull();
 
@@ -125,7 +111,7 @@ describe('StateButton', () => {
     const style = container.querySelector('style')?.textContent ?? '';
     expect(style).toContain('@keyframes amber-step-blink');
     expect(style).toContain('0%, 49% { opacity: 1; }');
-    expect(style).toContain('50%, 100% { opacity: 0.2; }');
+    expect(style).toContain('50%, 100% { opacity: 0.4; }');
     expect(style).toContain(
       'animation: amber-step-blink 0.35s steps(1, end) infinite;',
     );
