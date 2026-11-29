@@ -32,36 +32,64 @@ export default function TutorialBar({
   onNext,
   onSkip,
 }: TutorialBarProps): JSX.Element {
+  const progress = (step / total) * 100;
+
   return (
     <footer
-      className="h-14 shrink-0 min-w-0 flex items-center gap-3 px-2 py-1.5 rounded border border-zinc-800 bg-zinc-950"
+      className="h-16 shrink-0 min-w-0 flex items-center gap-4 px-4 py-2 panel animate-slide-up"
       role="region"
       aria-label="Guided tutorial"
       data-testid="tutorial-bar"
       data-step={step}
       data-total-steps={total}
     >
-      {/* step bar */}
-      <span className="shrink-0 font-mono text-[10px] tracking-widest text-zinc-300 tabular-nums">
+      {/* Progress bar */}
+      <div className="shrink-0 w-32 relative" aria-hidden="true">
+        <div className="progress-track">
+          <div
+            className="progress-fill progress-fill-emerald"
+            style={{ width: `${progress}%` }}
+            role="progressbar"
+            aria-valuenow={step}
+            aria-valuemin={1}
+            aria-valuemax={total}
+          />
+        </div>
+      </div>
+
+      {/* Step indicator */}
+      <span className="shrink-0 font-mono text-[10px] tracking-widest text-[var(--color-text-dim)] tabular-nums">
         Step {step} / {total}
       </span>
 
-      {/* target badge */}
+      {/* Target badge */}
       {target && (
-        <span className="shrink-0 px-2 py-0.5 text-[10px] font-mono text-amber-300 bg-amber-950/50 border border-amber-500/30 rounded">
+        <span className="shrink-0 px-2.5 py-1 text-[10px] font-mono text-[var(--color-warning)] bg-[var(--color-warning-dim)] border border-[var(--color-warning)]/30 rounded">
           {target.toUpperCase()}
         </span>
       )}
 
-      {/* instruction */}
-      <p className="flex-1 min-w-0 text-xs font-mono text-zinc-200 leading-snug line-clamp-2">
+      {/* Instruction */}
+      <p className="flex-1 min-w-0 text-sm font-mono text-[var(--color-text)] leading-snug line-clamp-2">
         {instruction}
       </p>
 
-      {/* controls */}
-      <div className="shrink-0 flex items-center gap-1.5">
-        <StateButton label="Next" state="on" onClick={onNext} disabled={!onNext} />
-        <StateButton label="Skip" state="off" onClick={onSkip} disabled={!onSkip} />
+      {/* Controls */}
+      <div className="shrink-0 flex items-center gap-2">
+        <StateButton
+          label="Next"
+          state="on"
+          onClick={onNext}
+          disabled={!onNext}
+          variant="compact"
+        />
+        <StateButton
+          label="Skip"
+          state="off"
+          onClick={onSkip}
+          disabled={!onSkip}
+          variant="compact"
+        />
       </div>
     </footer>
   );

@@ -1,13 +1,13 @@
 import { useEffect, useRef } from 'react';
 
 /**
- * AtmosphericOverlay — light-reactive dust particles + dirty-lens optical bloom
+ * AtmosphericOverlay — Light-reactive dust particles + dirty-lens optical bloom
  * for the RBMK-1000 control room.
  *
- * A full-viewport, non-interactive `<canvas>` (fixed inset-0, z-30,
+ * A full-viewport, non-interactive `<canvas>` (fixed inset-0, z-40,
  * pointer-events-none, transparent) rendered with `mix-blend-screen` on top of
  * the scene. Every frame the canvas is cleared with `ctx.clearRect()` — never
- * an opaque dark fill — and ~45 slow-drifting dust motes are redrawn.
+ * an opaque dark fill — and ~50 slow-drifting dust motes are redrawn.
  *
  * Dust behaviour:
  *  - Near-invisible in dark regions (tiny base opacity).
@@ -22,8 +22,8 @@ import { useEffect, useRef } from 'react';
  *    itself never captures pointer events.
  *
  * Dirty-lens bloom: a subtle `mix-blend-screen` halation vignette
- * `radial-gradient(circle at center, rgba(255,255,255,0.03) 0%, transparent
- * 70%)`; every gradient stop is transparent. Animation runs on
+ * `radial-gradient(circle at center, rgba(255,255,255,0.025) 0%, transparent
+ * 65%)`; every gradient stop is transparent. Animation runs on
  * `requestAnimationFrame` and is fully cleaned up on unmount.
  */
 
@@ -67,49 +67,49 @@ export interface DustMote {
 
 /* --------------------------------------------------------------- constants */
 
-/** Approximately 45 dust motes. */
-export const DUST_MOTE_COUNT = 45;
+/** Approximately 50 dust motes. */
+export const DUST_MOTE_COUNT = 50;
 
 /** Elements with this attribute emit light. */
 export const LIGHT_SOURCE_SELECTOR = '[data-light-source]';
 
 /** Subtle dirty-lens halation vignette. Every gradient stop is transparent. */
 export const HALATION_VIGNETTE =
-  'radial-gradient(circle at center, rgba(255,255,255,0.03) 0%, transparent 70%)';
+  'radial-gradient(circle at center, rgba(255,255,255,0.025) 0%, transparent 65%)';
 
 /** CSS class enabling screen blending. */
 export const MIX_BLEND_SCREEN_CLASS = 'mix-blend-screen';
 
 /** Required non-interactive overlay classes. */
 export const OVERLAY_CLASSES =
-  'fixed inset-0 z-30 pointer-events-none bg-transparent';
+  'fixed inset-0 z-[var(--z-atmospheric)] pointer-events-none bg-transparent';
 
 /** Near-invisible opacity in dark regions. */
-const BASE_OPACITY = 0.02;
+const BASE_OPACITY = 0.015;
 /** Opacity of a fully illuminated mote. */
-const MAX_OPACITY = 0.6;
+const MAX_OPACITY = 0.55;
 /** Mote radius range (px) → 1–2 px specks. */
 const MOTE_MIN_RADIUS = 0.5;
 const MOTE_MAX_RADIUS = 1.0;
 /** Slow random drift speed (px/frame). */
-const DRIFT_SPEED = 0.1;
+const DRIFT_SPEED = 0.08;
 /** Extra per-frame wobble amplitude (px). */
-const WOBBLE = 0.012;
+const WOBBLE = 0.01;
 /** Frames between drift re-randomization. */
-const DRIFT_RETARGET_MIN = 150;
-const DRIFT_RETARGET_MAX = 420;
+const DRIFT_RETARGET_MIN = 180;
+const DRIFT_RETARGET_MAX = 480;
 /** Cursor scatter radius (px). */
-const SCATTER_RADIUS = 64;
+const SCATTER_RADIUS = 70;
 /** Cursor scatter impulse strength. */
-const SCATTER_STRENGTH = 0.5;
+const SCATTER_STRENGTH = 0.45;
 /** Scatter velocity decay per frame. */
-const SCATTER_DECAY = 0.88;
+const SCATTER_DECAY = 0.9;
 /** Clamp on accumulated scatter velocity. */
-const MAX_SCATTER = 2.5;
+const MAX_SCATTER = 2.0;
 /** Light smoothing factor per frame (0..1). */
-const LIGHT_SMOOTHING = 0.09;
+const LIGHT_SMOOTHING = 0.07;
 /** Falloff padding added to a light source's extent (px). */
-const LIGHT_FALLOFF = 110;
+const LIGHT_FALLOFF = 120;
 /** Nominal frame duration for dt normalization. */
 const FRAME_MS = 1000 / 60;
 /** Fallback emission color when nothing can be sampled: emerald. */
@@ -475,7 +475,7 @@ export function sampleLightSources(): LightSource[] {
 
 function createMote(width: number, height: number): DustMote {
   const angle = rand(0, Math.PI * 2);
-  const speed = rand(0.02, DRIFT_SPEED);
+  const speed = rand(0.015, DRIFT_SPEED);
   return {
     x: rand(0, Math.max(1, width)),
     y: rand(0, Math.max(1, height)),
@@ -535,7 +535,7 @@ function updateMote(
   mote.driftTimer -= dt;
   if (mote.driftTimer <= 0) {
     const angle = rand(0, Math.PI * 2);
-    const speed = rand(0.02, DRIFT_SPEED);
+    const speed = rand(0.015, DRIFT_SPEED);
     mote.vx = Math.cos(angle) * speed;
     mote.vy = Math.sin(angle) * speed;
     mote.driftTimer = rand(DRIFT_RETARGET_MIN, DRIFT_RETARGET_MAX);
@@ -580,7 +580,7 @@ function drawMote(ctx: CanvasRenderingContext2D, mote: DustMote): void {
   ctx.fillStyle = color;
   // dirty-lens bloom halo around lit motes (still screen-blended, no opaque paint)
   ctx.shadowColor = `rgba(${r}, ${g}, ${b}, ${clamp(alpha, 0, 1)})`;
-  ctx.shadowBlur = mote.light * 5;
+  ctx.shadowBlur = mote.light * 6;
   ctx.beginPath();
   ctx.arc(mote.x, mote.y, mote.radius, 0, Math.PI * 2);
   ctx.fill();
@@ -599,7 +599,7 @@ export function AtmosphericOverlay() {
 
     let ctx: CanvasRenderingContext2D | null = null;
     try {
-      ctx = canvas.getContext('2d');
+      ctx = canvas.getContext('2d', { alpha: true, desynchronized: true });
     } catch {
       ctx = null;
     }
@@ -702,7 +702,7 @@ export function AtmosphericOverlay() {
       ref={canvasRef}
       aria-hidden="true"
       role="presentation"
-      className={`${OVERLAY_CLASSES} ${MIX_BLEND_SCREEN_CLASS} block h-full w-full`}
+      className={`${OVERLAY_CLASSES} ${MIX_BLEND_SCREEN_CLASS} block h-full w-full atmospheric-canvas`}
       style={{
         backgroundImage: HALATION_VIGNETTE,
         backgroundColor: 'transparent',

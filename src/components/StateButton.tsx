@@ -1,4 +1,4 @@
-export type StateButtonState = 'off' | 'transitioning' | 'on';
+export type StateButtonState = 'off' | 'transitioning' | 'on' | 'critical';
 
 export interface StateButtonProps {
   label: string;
@@ -10,42 +10,27 @@ export interface StateButtonProps {
   state?: StateButtonState;
   onClick?: () => void;
   disabled?: boolean;
+  /** Button variant for specialized styling */
+  variant?: 'default' | 'mushroom' | 'pill' | 'speed' | 'compact';
+  /** Custom className */
+  className?: string;
+  /** Show status dot */
+  showDot?: boolean;
+  /** Tooltip text */
+  title?: string;
 }
 
 const BASE_CLASSES =
-  'font-mono border rounded px-4 py-2 text-sm transition-all focus:outline-none focus:ring-2 cursor-pointer';
-
-const OFF_CLASSES =
-  'border-red-500/70 bg-red-950/60 text-red-200 shadow-[0_0_10px_rgba(239,68,68,0.22)]';
-const TRANSITIONING_CLASSES =
-  'border-amber-400 bg-amber-950/80 text-amber-200 shadow-[0_0_14px_rgba(250,204,21,0.5)] amber-step-blink';
-const ON_CLASSES =
-  'border-emerald-400/75 bg-emerald-950/60 text-emerald-200 shadow-[0_0_12px_rgba(16,185,129,0.32)]';
+  'font-mono font-medium transition-all focus:outline-none focus:ring-2 cursor-pointer select-none';
 
 const PRESS_CLASSES =
-  'active:translate-y-[1.5px] active:scale-[0.985] active:shadow-[inset_0_2px_4px_rgba(0,0,0,0.8)] shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_2px_6px_rgba(0,0,0,0.6)] transition-all duration-75';
-
-const DOT_OFF_CLASSES =
-  'inline-block w-2 h-2 rounded-full bg-red-500 shadow-[0_0_6px_rgba(239,68,68,0.6)]';
-const DOT_TRANSITIONING_CLASSES =
-  'inline-block w-2 h-2 rounded-full bg-amber-400 shadow-[0_0_6px_rgba(250,204,21,0.6)]';
-const DOT_ON_CLASSES =
-  'inline-block w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(16,185,129,0.6)]';
-
-const AMBER_STEP_BLINK_CSS = `
-@keyframes amber-step-blink {
-  0%, 49% { opacity: 1; }
-  50%, 100% { opacity: 0.2; }
-}
-
-.amber-step-blink {
-  animation: amber-step-blink 0.35s steps(1, end) infinite;
-}
-`;
+  'active:translate-y-[1px] active:scale-[0.99] active:shadow-[inset_0_2px_8px_rgba(0,0,0,0.6)] transition-all duration-75';
 
 function computeState(props: StateButtonProps): {
   isOn: boolean;
   isOff: boolean;
+  isTransitioning: boolean;
+  isCritical: boolean;
   dataState: StateButtonState;
   isLightSource: boolean;
   stateClasses: string;
@@ -58,21 +43,25 @@ function computeState(props: StateButtonProps): {
     const isOn = props.commandedOn && props.actualProgress >= 0.98;
     const isOff = !props.commandedOn && props.actualProgress <= 0.02;
 
-    const stateClasses = isTransitioning
-      ? TRANSITIONING_CLASSES
-      : isOn
-      ? ON_CLASSES
-      : OFF_CLASSES;
+    let stateClasses: string;
+    let dotClasses: string;
 
-    const dotClasses = isTransitioning
-      ? DOT_TRANSITIONING_CLASSES
-      : isOn
-      ? DOT_ON_CLASSES
-      : DOT_OFF_CLASSES;
+    if (isTransitioning) {
+      stateClasses = 'btn-state-transitioning';
+      dotClasses = 'status-dot status-dot-transitioning';
+    } else if (isOn) {
+      stateClasses = 'btn-state-on';
+      dotClasses = 'status-dot status-dot-on';
+    } else {
+      stateClasses = 'btn-state-off';
+      dotClasses = 'status-dot status-dot-off';
+    }
 
     return {
       isOn,
       isOff,
+      isTransitioning,
+      isCritical: false,
       dataState: isTransitioning ? 'transitioning' : isOn ? 'on' : 'off',
       isLightSource: isOn || isTransitioning,
       stateClasses,
@@ -85,24 +74,32 @@ function computeState(props: StateButtonProps): {
   const isTransitioning = state === 'transitioning';
   const isOn = state === 'on';
   const isOff = state === 'off';
+  const isCritical = state === 'critical';
 
-  const stateClasses = isTransitioning
-    ? TRANSITIONING_CLASSES
-    : isOn
-    ? ON_CLASSES
-    : OFF_CLASSES;
+  let stateClasses: string;
+  let dotClasses: string;
 
-  const dotClasses = isTransitioning
-    ? DOT_TRANSITIONING_CLASSES
-    : isOn
-    ? DOT_ON_CLASSES
-    : DOT_OFF_CLASSES;
+  if (isCritical) {
+    stateClasses = 'btn-state-critical';
+    dotClasses = 'status-dot status-dot-off'; // Critical uses custom indicator
+  } else if (isTransitioning) {
+    stateClasses = 'btn-state-transitioning';
+    dotClasses = 'status-dot status-dot-transitioning';
+  } else if (isOn) {
+    stateClasses = 'btn-state-on';
+    dotClasses = 'status-dot status-dot-on';
+  } else {
+    stateClasses = 'btn-state-off';
+    dotClasses = 'status-dot status-dot-off';
+  }
 
   return {
     isOn,
     isOff,
+    isTransitioning,
+    isCritical,
     dataState: state,
-    isLightSource: isOn || isTransitioning,
+    isLightSource: isOn || isTransitioning || isCritical,
     stateClasses,
     dotClasses,
   };
@@ -115,38 +112,142 @@ export function StateButton({
   state,
   onClick,
   disabled = false,
+  variant = 'default',
+  className = '',
+  showDot = true,
+  title,
 }: StateButtonProps) {
-  const { dataState, isLightSource, stateClasses, dotClasses } = computeState({
-    label,
-    commandedOn,
-    actualProgress,
-    state,
-  });
+  const {
+    dataState,
+    isLightSource,
+    stateClasses,
+    dotClasses,
+    isCritical,
+    isTransitioning,
+  } = computeState({ label, commandedOn, actualProgress, state });
 
+  // Variant-specific base classes
+  const variantClasses = (() => {
+    switch (variant) {
+      case 'mushroom':
+        return 'btn-mushroom';
+      case 'pill':
+        return 'btn-pill btn-pill-ack';
+      case 'speed':
+        return ''; // Handled separately
+      case 'compact':
+        return 'btn-industrial px-3 py-1.5 text-xs gap-1.5';
+      default:
+        return 'btn-industrial';
+    }
+  })();
+
+  const variantPressClasses = variant === 'mushroom' ? '' : PRESS_CLASSES;
+
+  const buttonClasses = [
+    BASE_CLASSES,
+    variantClasses,
+    variantPressClasses,
+    stateClasses,
+    className,
+    disabled ? 'disabled:cursor-not-allowed disabled:opacity-50' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  // Mushroom button renders differently
+  if (variant === 'mushroom') {
+    const mushroomClasses = [
+      'btn-mushroom',
+      isCritical || (isTransitioning && commandedOn) ? 'latched' : '',
+      disabled ? 'opacity-50 cursor-not-allowed' : '',
+      className,
+    ]
+      .filter(Boolean)
+      .join(' ');
+
+    return (
+      <>
+        <div
+          className={mushroomClasses}
+          data-testid="az5-mushroom"
+          data-latched={isCritical || (isTransitioning && commandedOn) ? 'true' : 'false'}
+          data-light-source={isLightSource ? 'true' : undefined}
+          role="button"
+          aria-pressed={isCritical || isOn}
+          aria-disabled={disabled}
+          tabIndex={disabled ? -1 : 0}
+          onClick={disabled ? undefined : onClick}
+          onKeyDown={(e) => {
+            if (!disabled && (e.key === 'Enter' || e.key === ' ')) {
+              e.preventDefault();
+              onClick?.();
+            }
+          }}
+          title={title}
+        >
+          <StateButton
+            label={label}
+            state={isCritical ? 'critical' : isTransitioning ? 'transitioning' : isOn ? 'on' : 'off'}
+            variant="compact"
+            disabled={disabled}
+            showDot={false}
+          />
+        </div>
+        <style>{AMBER_STEP_BLINK_CSS}</style>
+      </>
+    );
+  }
+
+  // Pill button
+  if (variant === 'pill') {
+    return (
+      <>
+        <button
+          type="button"
+          className={buttonClasses}
+          onClick={onClick}
+          disabled={disabled}
+          data-state={dataState}
+          data-light-source={isLightSource ? 'true' : undefined}
+          title={title}
+        >
+          <span>{label}</span>
+        </button>
+        <style>{AMBER_STEP_BLINK_CSS}</style>
+      </>
+    );
+  }
+
+  // Standard button
   return (
     <>
       <button
         type="button"
-        className={[
-          BASE_CLASSES,
-          'inline-flex items-center justify-between gap-3',
-          stateClasses,
-          PRESS_CLASSES,
-          'disabled:cursor-not-allowed disabled:opacity-50',
-        ]
-          .filter(Boolean)
-          .join(' ')}
+        className={buttonClasses}
         onClick={onClick}
         disabled={disabled}
         data-state={dataState}
         data-light-source={isLightSource ? 'true' : undefined}
+        title={title}
       >
         <span>{label}</span>
-        <span aria-hidden="true" className={dotClasses} />
+        {showDot && <span aria-hidden="true" className={dotClasses} />}
       </button>
       <style>{AMBER_STEP_BLINK_CSS}</style>
     </>
   );
 }
+
+const AMBER_STEP_BLINK_CSS = `
+@keyframes amber-step-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0.2; }
+}
+
+.amber-step-blink {
+  animation: amber-step-blink 0.8s ease-in-out infinite;
+}
+`;
 
 export default StateButton;

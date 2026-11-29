@@ -88,6 +88,7 @@ const ANALOG_GAUGE_SPECS = [
 // ---------------------------------------------------------------------------
 // Helper: get live telemetry from reactor
 // ---------------------------------------------------------------------------
+
 function getTelemetry(reactor: Reactor) {
   return reactor.tele();
 }
@@ -95,37 +96,38 @@ function getTelemetry(reactor: Reactor) {
 // ---------------------------------------------------------------------------
 // LiveTelemetryBar — reads from SimulationContext, formats with .toFixed()
 // ---------------------------------------------------------------------------
+
 function LiveTelemetryBar() {
   const { reactor } = useSimulation();
   const t = getTelemetry(reactor);
 
   return (
     <div className="flex-1 min-w-0 flex flex-wrap items-center gap-4 text-xs font-mono tabular-nums" data-light-source="true">
-      <span className="inline-flex items-baseline gap-1">
-        <span className="text-zinc-500">MWth</span>
-        <span className="text-zinc-100">{t.p_thermal_mw.toFixed(1)}</span>
+      <span className="inline-flex items-baseline gap-1.5">
+        <span className="text-[var(--color-text-muted)]">MWth</span>
+        <span className="text-[var(--color-text)]">{t.p_thermal_mw.toFixed(1)}</span>
       </span>
-      <span className="inline-flex items-baseline gap-1">
-        <span className="text-zinc-500">MWe</span>
-        <span className="text-zinc-100">{t.p_electric_mw.toFixed(1)}</span>
+      <span className="inline-flex items-baseline gap-1.5">
+        <span className="text-[var(--color-text-muted)]">MWe</span>
+        <span className="text-[var(--color-text)]">{t.p_electric_mw.toFixed(1)}</span>
       </span>
-      <span className="inline-flex items-baseline gap-1">
-        <span className="text-zinc-500">Reactivity pcm</span>
-        <span className="text-zinc-100">{t.reactivity_pcm.toFixed(0)}</span>
+      <span className="inline-flex items-baseline gap-1.5">
+        <span className="text-[var(--color-text-muted)]">Reactivity</span>
+        <span className="text-[var(--color-text)]">{t.reactivity_pcm.toFixed(0)} pcm</span>
       </span>
-      <span className="inline-flex items-baseline gap-1">
-        <span className="text-zinc-500">Period s</span>
-        <span className="text-zinc-100">
-          {Number.isFinite(t.period_s) && Math.abs(t.period_s) > 9998 ? '∞' : t.period_s.toFixed(1)}
+      <span className="inline-flex items-baseline gap-1.5">
+        <span className="text-[var(--color-text-muted)]">Period</span>
+        <span className="text-[var(--color-text)]">
+          {Number.isFinite(t.period_s) && Math.abs(t.period_s) > 9998 ? '∞' : t.period_s.toFixed(1)} s
         </span>
       </span>
-      <span className="inline-flex items-baseline gap-1">
-        <span className="text-zinc-500">Drum Level m</span>
-        <span className="text-zinc-100">{t.drum_level_m.toFixed(2)}</span>
+      <span className="inline-flex items-baseline gap-1.5">
+        <span className="text-[var(--color-text-muted)]">Drum Level</span>
+        <span className="text-[var(--color-text)]">{t.drum_level_m.toFixed(2)} m</span>
       </span>
-      <span className="inline-flex items-baseline gap-1">
-        <span className="text-zinc-500">Pressure MPa</span>
-        <span className="text-zinc-100">{t.drum_press_mpa.toFixed(2)}</span>
+      <span className="inline-flex items-baseline gap-1.5">
+        <span className="text-[var(--color-text-muted)]">Pressure</span>
+        <span className="text-[var(--color-text)]">{t.drum_press_mpa.toFixed(2)} MPa</span>
       </span>
     </div>
   );
@@ -134,6 +136,7 @@ function LiveTelemetryBar() {
 // ---------------------------------------------------------------------------
 // SpeedControls — 1x / 2x / 5x / 10x / PAUSE
 // ---------------------------------------------------------------------------
+
 function SpeedControls() {
   const { timeScale, setTimeScale } = useSimulation();
   const SPEED_OPTIONS: readonly { label: string; scale: number }[] = [
@@ -145,14 +148,25 @@ function SpeedControls() {
   ];
 
   return (
-    <div className="flex items-center gap-1.5 shrink-0">
+    <div className="flex items-center gap-1.5 shrink-0" data-light-source="true">
       {SPEED_OPTIONS.map((opt) => (
-        <StateButton
+        <button
           key={opt.label}
-          label={opt.label}
-          state={timeScale === opt.scale ? 'on' : 'off'}
+          type="button"
+          className={[
+            'speed-btn',
+            timeScale === opt.scale
+              ? opt.scale === 0
+                ? 'speed-btn-pause'
+                : 'speed-btn-on'
+              : 'speed-btn-off',
+          ].join(' ')}
           onClick={() => setTimeScale(opt.scale)}
-        />
+          data-light-source={timeScale === opt.scale ? 'true' : undefined}
+          data-light-intensity={timeScale === opt.scale && opt.scale > 0 ? 1 : 0}
+        >
+          {opt.label}
+        </button>
       ))}
     </div>
   );
@@ -161,12 +175,14 @@ function SpeedControls() {
 // ---------------------------------------------------------------------------
 // HUDToggle — OFF button for HUD elements
 // ---------------------------------------------------------------------------
+
 function HUDToggle({ onToggle }: { onToggle: () => void }) {
   return (
     <StateButton
       label="HUD OFF"
       state="off"
       onClick={onToggle}
+      variant="compact"
     />
   );
 }
@@ -174,12 +190,14 @@ function HUDToggle({ onToggle }: { onToggle: () => void }) {
 // ---------------------------------------------------------------------------
 // ESCButton — opens ESC modal
 // ---------------------------------------------------------------------------
+
 function ESCButton({ onClick }: { onClick: () => void }) {
   return (
     <StateButton
       label="ESC"
       state="off"
       onClick={onClick}
+      variant="compact"
     />
   );
 }
@@ -187,20 +205,16 @@ function ESCButton({ onClick }: { onClick: () => void }) {
 // ---------------------------------------------------------------------------
 // AckSilencePill — compact ACK/SILENCE pill button docked in top telemetry bar
 // ---------------------------------------------------------------------------
+
 function AckSilencePill({ onAck, onSilence }: { onAck: () => void; onSilence: () => void }) {
   return (
     <button
       type="button"
-      className={[
-        'inline-flex items-center justify-center gap-1.5',
-        'rounded-[3px] border border-zinc-700 bg-zinc-900 px-3 py-1.5',
-        'font-mono text-[10px] font-semibold uppercase leading-tight tracking-wide tabular-nums',
-        'text-zinc-200 transition-colors hover:border-red-400 hover:text-red-200',
-        'select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-red-400',
-      ].join(' ')}
+      className="btn-pill btn-pill-ack"
       onClick={() => { onAck(); onSilence(); }}
       data-action="ack-silence"
       data-light-source="true"
+      data-light-intensity={0.5}
     >
       <span>ACK / SILENCE</span>
     </button>
@@ -210,6 +224,7 @@ function AckSilencePill({ onAck, onSilence }: { onAck: () => void; onSilence: ()
 // ---------------------------------------------------------------------------
 // LiveAnnunciatorBank — derives alarms from reactor.tele().alarms bitmask
 // ---------------------------------------------------------------------------
+
 function LiveAnnunciatorBank() {
   const { reactor, controls } = useSimulation();
   const t = getTelemetry(reactor);
@@ -247,6 +262,7 @@ function LiveAnnunciatorBank() {
 // ---------------------------------------------------------------------------
 // LiveAnalogGauges — six gauges in 3×2 grid
 // ---------------------------------------------------------------------------
+
 function LiveAnalogGauges() {
   const { reactor } = useSimulation();
   const t = getTelemetry(reactor);
@@ -282,6 +298,7 @@ function LiveAnalogGauges() {
 // ---------------------------------------------------------------------------
 // LiveRBMKCore — wires rodData and channelData from simulation
 // ---------------------------------------------------------------------------
+
 function LiveRBMKCore() {
   const { reactor } = useSimulation();
   const t = getTelemetry(reactor);
@@ -321,39 +338,40 @@ function LiveRBMKCore() {
 // ---------------------------------------------------------------------------
 // LiveTurbineGridPanel — reads TG data from simulation
 // ---------------------------------------------------------------------------
+
 function LiveTurbineGridPanel() {
   const { reactor } = useSimulation();
   const t = getTelemetry(reactor);
 
   return (
     <div
-      className="w-full h-full min-h-0 min-w-0 overflow-hidden flex flex-col gap-2 p-3 bg-zinc-950 border border-zinc-800 rounded"
+      className="w-full h-full min-h-0 min-w-0 overflow-hidden flex flex-col gap-2 p-3 panel"
       aria-label="Turbine & Grid Telemetry"
       data-panel="turbine-grid"
     >
       <div className="shrink-0 flex items-center justify-between">
-        <span className="text-xs font-mono tracking-widest text-zinc-300">TURBINE & GRID</span>
-        <span className="text-[10px] font-mono text-zinc-500">SIUT</span>
+        <span className="text-xs font-mono tracking-widest text-[var(--color-text-dim)]">TURBINE & GRID</span>
+        <span className="text-[10px] font-mono text-[var(--color-text-muted)]">SIUT</span>
       </div>
 
-      <div className="flex-1 min-h-0 grid grid-cols-1 gap-2 content-start">
+      <div className="flex-1 min-h-0 grid grid-cols-2 gap-2 content-start">
         {/* Synchroscope readouts */}
-        <div className="grid grid-cols-2 gap-1.5 text-[10px] font-mono text-zinc-400">
+        <div className="col-span-2 grid grid-cols-2 gap-2 text-[10px] font-mono text-[var(--color-text-muted)]">
           <div className="flex flex-col gap-0.5">
             <span className="tracking-widest">TG-1 RPM</span>
-            <span className="tabular-nums text-zinc-200">{Math.round(t.rpm_tg1).toFixed(0)}</span>
+            <span className="tabular-nums text-[var(--color-text)]">{Math.round(t.rpm_tg1).toFixed(0)}</span>
           </div>
           <div className="flex flex-col gap-0.5">
             <span className="tracking-widest">TG-2 RPM</span>
-            <span className="tabular-nums text-zinc-200">{Math.round(t.rpm_tg2).toFixed(0)}</span>
+            <span className="tabular-nums text-[var(--color-text)]">{Math.round(t.rpm_tg2).toFixed(0)}</span>
           </div>
           <div className="flex flex-col gap-0.5">
             <span className="tracking-widest">Grid MWe</span>
-            <span className="tabular-nums text-zinc-200">{t.p_electric_mw.toFixed(1)}</span>
+            <span className="tabular-nums text-[var(--color-text)]">{t.p_electric_mw.toFixed(1)}</span>
           </div>
           <div className="flex flex-col gap-0.5">
             <span className="tracking-widest">Condenser Vacuum</span>
-            <span className="tabular-nums text-zinc-200">{(t.vacuum_pct * 100).toFixed(1)}%</span>
+            <span className="tabular-nums text-[var(--color-text)]">{(t.vacuum_pct * 100).toFixed(1)}%</span>
           </div>
         </div>
       </div>
@@ -364,6 +382,7 @@ function LiveTurbineGridPanel() {
 // ---------------------------------------------------------------------------
 // LiveSIURPanel — wires SIUR controls to simulation
 // ---------------------------------------------------------------------------
+
 function LiveSIURPanel() {
   const { reactor, controls, setControl } = useSimulation();
   const t = getTelemetry(reactor);
@@ -395,24 +414,20 @@ function LiveSIURPanel() {
 
   return (
     <section
-      className="w-full h-full min-h-0 min-w-0 overflow-hidden flex flex-col gap-1.5 p-2 bg-zinc-950 border border-zinc-800 rounded"
+      className="w-full h-full min-h-0 min-w-0 overflow-hidden flex flex-col gap-2 p-3 panel"
       aria-label="SIUR — Reactor & Rods"
       data-panel="siur"
     >
-      <header className="shrink-0 flex items-center justify-between">
-        <h2 className="text-xs font-mono tracking-widest text-zinc-300">SIUR — REACTOR & RODS</h2>
-        <span className="text-[10px] font-mono text-zinc-500">STATION 1</span>
+      <header className="panel-header">
+        <h2 className="panel-title">SIUR — REACTOR & RODS</h2>
+        <span className="panel-badge">STATION 1</span>
       </header>
 
-      <div className="flex-1 min-h-0 grid grid-cols-12 gap-1.5">
+      <div className="flex-1 min-h-0 grid grid-cols-12 gap-2 p-2">
         {/* AZ-5 SCRAM mushroom */}
-        <div className="col-span-3 flex flex-col items-center justify-center gap-1">
+        <div className="col-span-3 flex flex-col items-center justify-center gap-2">
           <div
-            className={[
-              'w-24 h-24 rounded-full border-4 flex items-center justify-center p-1.5',
-              'bg-red-700 border-red-900 shadow-[0_6px_0_#7f1d1d,0_0_18px_rgba(239,68,68,0.45)]',
-              (t.alarms & 1) ? 'ring-2 ring-red-300' : '',
-            ].join(' ')}
+            className="relative"
             data-testid="az5-mushroom"
             data-latched={(t.alarms & 1) ? 'true' : 'false'}
           >
@@ -420,39 +435,50 @@ function LiveSIURPanel() {
               label="AZ-5 SCRAM"
               state={(t.alarms & 1) ? 'transitioning' : 'off'}
               onClick={handleAz5}
+              variant="mushroom"
+              data-light-source={(t.alarms & 1) ? 'true' : undefined}
+              data-light-intensity={(t.alarms & 1) ? 1 : 0}
             />
           </div>
-          <span className="text-[10px] font-mono text-red-300 tracking-widest">EMERGENCY PROTECTION</span>
+          <span className="text-[10px] font-mono text-[var(--color-critical)] tracking-widest">EMERGENCY PROTECTION</span>
         </div>
 
         {/* Rod group switches + AR AUTO + setpoint */}
-        <div className="col-span-4 flex flex-col gap-1.5 min-h-0">
-          <div className="text-[10px] font-mono text-zinc-400 tracking-widest shrink-0">ROD GROUP SWITCHES</div>
+        <div className="col-span-4 flex flex-col gap-2 min-h-0">
+          <div className="label-section shrink-0">ROD GROUP SWITCHES</div>
           <div className="flex flex-col gap-1.5">
             {/* RR */}
             <StateButton
               label="RR"
               state={controls.rods[0] === RodCommand.Insert ? 'transitioning' : controls.rods[0] === RodCommand.Withdraw ? 'on' : 'off'}
               onClick={() => handleRodGroup(0, controls.rods[0] === RodCommand.Insert ? RodCommand.Stop : RodCommand.Insert)}
+              data-light-source={controls.rods[0] !== RodCommand.Stop ? 'true' : undefined}
             />
             {/* AR */}
             <StateButton
               label="AR"
               state={controls.rods[1] === RodCommand.Insert ? 'transitioning' : controls.rods[1] === RodCommand.Withdraw ? 'on' : 'off'}
               onClick={() => handleRodGroup(1, controls.rods[1] === RodCommand.Insert ? RodCommand.Stop : RodCommand.Insert)}
+              data-light-source={controls.rods[1] !== RodCommand.Stop ? 'true' : undefined}
             />
             {/* USP */}
             <StateButton
               label="USP"
               state={controls.rods[3] === RodCommand.Insert ? 'transitioning' : controls.rods[3] === RodCommand.Withdraw ? 'on' : 'off'}
               onClick={() => handleRodGroup(3, controls.rods[3] === RodCommand.Insert ? RodCommand.Stop : RodCommand.Insert)}
+              data-light-source={controls.rods[3] !== RodCommand.Stop ? 'true' : undefined}
             />
           </div>
-          <StateButton label="AR AUTO" state={controls.ar_auto ? 'on' : 'off'} onClick={handleArAuto} />
-          <label className="flex flex-col gap-1 text-[10px] font-mono text-zinc-400 shrink-0">
+          <StateButton
+            label="AR AUTO"
+            state={controls.ar_auto ? 'on' : 'off'}
+            onClick={handleArAuto}
+            data-light-source={controls.ar_auto ? 'true' : undefined}
+          />
+          <label className="flex flex-col gap-1.5 font-mono text-[var(--color-text-muted)] shrink-0">
             <span className="flex items-center justify-between">
-              <span>AR SETPOINT</span>
-              <span className="tabular-nums text-zinc-200">{(controls.ar_setpoint_rel * 100).toFixed(0)}%</span>
+              <span className="text-[10px] tracking-widest">AR SETPOINT</span>
+              <span className="tabular-nums text-[var(--color-text)]">{(controls.ar_setpoint_rel * 100).toFixed(0)}%</span>
             </span>
             <input
               type="range"
@@ -462,30 +488,33 @@ function LiveSIURPanel() {
               value={controls.ar_setpoint_rel * 100}
               onChange={(e) => handleArSetpoint(Number(e.target.value))}
               aria-label="AR setpoint percent"
-              className="w-full accent-emerald-500"
+              className="input-range input-range-accent-emerald"
             />
           </label>
         </div>
 
         {/* Rod insertion progress bars */}
-        <div className="col-span-5 flex flex-col gap-1.5 min-h-0 overflow-hidden">
-          <div className="text-[10px] font-mono text-zinc-400 tracking-widest shrink-0">ROD INSERTION</div>
-          {['RR', 'AR', 'AZ', 'USP'].map((group, i) => {
-            const pct = Math.round(rodPositions[i] * 100);
+        <div className="col-span-5 flex flex-col gap-2 min-h-0 overflow-hidden">
+          <div className="label-section shrink-0">ROD INSERTION</div>
+          {['RR', 'AR', 'AZ', 'USP'].map((group, idx) => {
+            const pct = Math.round(rodPositions[idx] * 100);
             return (
               <div key={group} className="flex items-center gap-2 text-[10px] font-mono" data-rod-group={group}>
-                <span className="w-8 shrink-0 text-zinc-300">{group}</span>
+                <span className="w-8 shrink-0 text-[var(--color-text-dim)]">{group}</span>
                 <div
-                  className="flex-1 h-3 min-w-0 rounded-sm border border-zinc-800 bg-zinc-900 overflow-hidden"
+                  className="progress-track flex-1"
                   role="progressbar"
                   aria-label={`${group} rod insertion`}
                   aria-valuemin={0}
                   aria-valuemax={100}
                   aria-valuenow={pct}
                 >
-                  <div className="h-full bg-emerald-500/70" style={{ width: `${pct}%` }} />
+                  <div
+                    className="progress-fill progress-fill-emerald"
+                    style={{ width: `${pct}%` }}
+                  />
                 </div>
-                <span className="w-10 shrink-0 text-right tabular-nums text-zinc-400">{pct}%</span>
+                <span className="w-10 shrink-0 text-right tabular-nums text-[var(--color-text-muted)]">{pct}%</span>
               </div>
             );
           })}
@@ -498,6 +527,7 @@ function LiveSIURPanel() {
 // ---------------------------------------------------------------------------
 // LiveCoolantFeedwaterPanel — wires Coolant controls to simulation
 // ---------------------------------------------------------------------------
+
 function LiveCoolantFeedwaterPanel() {
   const { controls, setControl } = useSimulation();
 
@@ -537,35 +567,37 @@ function LiveCoolantFeedwaterPanel() {
 
   return (
     <section
-      className="w-full h-full min-h-0 min-w-0 overflow-hidden flex flex-col gap-1.5 p-2 bg-zinc-950 border border-zinc-800 rounded"
+      className="w-full h-full min-h-0 min-w-0 overflow-hidden flex flex-col gap-2 p-3 panel"
       aria-label="Coolant & Feedwater"
       data-panel="coolant-feedwater"
     >
-      <header className="shrink-0 flex items-center justify-between">
-        <h2 className="text-xs font-mono tracking-widest text-zinc-300">COOLANT & FEEDWATER</h2>
-        <span className="text-[10px] font-mono text-zinc-500">STATION 2</span>
+      <header className="panel-header">
+        <h2 className="panel-title">COOLANT & FEEDWATER</h2>
+        <span className="panel-badge">STATION 2</span>
       </header>
 
-      <div className="flex-1 min-h-0 grid grid-cols-12 gap-1.5">
+      <div className="flex-1 min-h-0 grid grid-cols-12 gap-2 p-2">
         {/* Auxiliary pumps + BRU-K */}
-        <div className="col-span-3 flex flex-col gap-1.5 min-h-0">
-          <div className="text-[10px] font-mono text-zinc-400 tracking-widest shrink-0">AUXILIARY PUMPS</div>
+        <div className="col-span-3 flex flex-col gap-2 min-h-0">
+          <div className="label-section shrink-0">AUXILIARY PUMPS</div>
           <StateButton
             label="CONDENSATE PUMPS"
             state={controls.condensate_pumps ? 'on' : 'off'}
             onClick={toggleCondensate}
+            data-light-source={controls.condensate_pumps ? 'true' : undefined}
           />
           <StateButton
             label="CIRCULATING WATER"
             state={controls.circulating_water ? 'on' : 'off'}
             onClick={toggleCirculating}
+            data-light-source={controls.circulating_water ? 'true' : undefined}
           />
           <div className="flex-1" />
           {/* BRU-K bypass valve */}
-          <label className="flex flex-col gap-1 text-[10px] font-mono text-zinc-400 shrink-0">
+          <label className="flex flex-col gap-1.5 font-mono text-[var(--color-text-muted)] shrink-0">
             <span className="flex items-center justify-between">
-              <span>BRU-K BYPASS VALVE</span>
-              <span className="tabular-nums text-zinc-200">{Math.round(controls.bruk_valve * 100)}%</span>
+              <span className="text-[10px] tracking-widest">BRU-K BYPASS VALVE</span>
+              <span className="tabular-nums text-[var(--color-text)]">{Math.round(controls.bruk_valve * 100)}%</span>
             </span>
             <input
               type="range"
@@ -575,15 +607,20 @@ function LiveCoolantFeedwaterPanel() {
               value={Math.round(controls.bruk_valve * 100)}
               onChange={(e) => setBrukValve(Number(e.target.value))}
               aria-label="BRU-K bypass valve opening percent"
-              className="w-full accent-amber-500"
+              className="input-range input-range-accent-amber"
             />
           </label>
-          <StateButton label="BRU-K AUTO" state={controls.bruk_auto ? 'on' : 'off'} onClick={toggleBrukAuto} />
+          <StateButton
+            label="BRU-K AUTO"
+            state={controls.bruk_auto ? 'on' : 'off'}
+            onClick={toggleBrukAuto}
+            data-light-source={controls.bruk_auto ? 'true' : undefined}
+          />
         </div>
 
         {/* Main circulation pumps MCP 1–8 */}
-        <div className="col-span-5 flex flex-col gap-1.5 min-h-0">
-          <div className="text-[10px] font-mono text-zinc-400 tracking-widest shrink-0">MAIN CIRCULATION PUMPS</div>
+        <div className="col-span-5 flex flex-col gap-2 min-h-0">
+          <div className="label-section shrink-0">MAIN CIRCULATION PUMPS</div>
           <div className="grid grid-cols-4 gap-1.5 auto-rows-min">
             {Array.from({ length: 8 }, (_, i) => (
               <StateButton
@@ -591,14 +628,15 @@ function LiveCoolantFeedwaterPanel() {
                 label={`MCP ${i + 1}`}
                 state={controls.mcp_run[i] ? 'on' : 'off'}
                 onClick={() => toggleMCP(i)}
+                data-light-source={controls.mcp_run[i] ? 'true' : undefined}
               />
             ))}
           </div>
         </div>
 
         {/* Feedwater pumps FW 1–4 */}
-        <div className="col-span-4 flex flex-col gap-1.5 min-h-0">
-          <div className="text-[10px] font-mono text-zinc-400 tracking-widest shrink-0">FEEDWATER PUMPS</div>
+        <div className="col-span-4 flex flex-col gap-2 min-h-0">
+          <div className="label-section shrink-0">FEEDWATER PUMPS</div>
           <div className="flex flex-col gap-1.5">
             {Array.from({ length: 4 }, (_, i) => (
               <StateButton
@@ -606,6 +644,7 @@ function LiveCoolantFeedwaterPanel() {
                 label={`FW ${i + 1}`}
                 state={controls.feed_pump_run[i] ? 'on' : 'off'}
                 onClick={() => toggleFW(i)}
+                data-light-source={controls.feed_pump_run[i] ? 'true' : undefined}
               />
             ))}
           </div>
@@ -618,6 +657,7 @@ function LiveCoolantFeedwaterPanel() {
 // ---------------------------------------------------------------------------
 // LiveTutorialBar — guided tutorial with auto-advance
 // ---------------------------------------------------------------------------
+
 function LiveTutorialBar() {
   const { reactor } = useSimulation();
   const t = getTelemetry(reactor);
@@ -675,6 +715,7 @@ function LiveTutorialBar() {
 // ---------------------------------------------------------------------------
 // LiveEscModal — scenario presets, fullscreen, particles toggle, audio mixer
 // ---------------------------------------------------------------------------
+
 function LiveEscModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
   const { setScenario, setTimeScale } = useSimulation();
   const [activeScenario, setActiveScenario] = useState<string | null>(null);
@@ -736,7 +777,7 @@ function LiveEscModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => voi
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
+      className="modal-backdrop animate-fade-in"
       role="dialog"
       aria-modal="true"
       aria-label="ESC Pause / Scenarios / Settings"
@@ -745,46 +786,48 @@ function LiveEscModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => voi
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-3xl max-h-[90vh] min-h-0 flex flex-col gap-3 p-4 rounded border border-zinc-700 bg-[#09090b] text-zinc-100 shadow-2xl overflow-hidden">
+      <div className="modal-content animate-scale-in">
         {/* Header */}
-        <header className="shrink-0 flex items-center justify-between gap-3">
+        <header className="modal-header">
           <div>
-            <h2 className="font-mono text-sm tracking-widest text-zinc-100">PAUSED — ESC MENU</h2>
-            <p className="font-mono text-[10px] text-zinc-500">Scenarios · Settings · Resume</p>
+            <h2 className="modal-title">PAUSED — ESC MENU</h2>
+            <p className="modal-subtitle">Scenarios · Settings · Resume</p>
           </div>
           <div className="flex items-center gap-2">
-            <span className="font-mono text-[10px] px-2 py-1 rounded border border-amber-500/50 bg-amber-950/60 text-amber-200">
+            <span className="font-mono text-[10px] px-2 py-1 rounded border text-[var(--color-warning)] bg-[var(--color-warning-dim)] border-[var(--color-warning)]/30">
               PAUSE
             </span>
-            <StateButton label="Close" state="off" onClick={onClose} />
+            <StateButton label="Close" state="off" onClick={onClose} variant="compact" />
           </div>
         </header>
 
         {/* Scenario presets */}
-        <section aria-label="Scenario presets" className="flex-1 min-h-0 overflow-auto">
-          <h3 className="font-mono text-[10px] tracking-widest text-zinc-400 mb-1.5">SCENARIOS</h3>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-1.5 mb-3">
+        <section aria-label="Scenario presets" className="modal-section">
+          <h3 className="modal-section-title">SCENARIOS</h3>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mb-3">
             {SCENARIO_PRESETS.map((s) => (
               <StateButton
                 key={s.id}
                 label={s.label}
                 state={activeScenario === s.id ? 'on' : 'off'}
                 onClick={() => handleScenario(s.id)}
+                variant="compact"
+                title={s.description}
               />
             ))}
           </div>
-          <p className="font-mono text-[10px] text-zinc-500 min-h-[1em]">
+          <p className="font-mono text-[10px] text-[var(--color-text-muted)] min-h-[1.5em]">
             {SCENARIO_PRESETS.find((s) => s.id === activeScenario)?.description ?? 'Choose a scenario preset.'}
           </p>
         </section>
 
         {/* Display & Audio settings */}
-        <section aria-label="Display & Audio" className="flex-1 min-h-0 overflow-auto">
-          <h3 className="font-mono text-[10px] tracking-widest text-zinc-400 mb-1.5">DISPLAY & AUDIO</h3>
+        <section aria-label="Display & Audio" className="modal-section">
+          <h3 className="modal-section-title">DISPLAY & AUDIO</h3>
           <div className="grid grid-cols-2 gap-3 mb-4">
             {/* Fullscreen toggle */}
-            <div className="flex items-center justify-between p-2 rounded border border-zinc-800 bg-zinc-950">
-              <span className="font-mono text-xs text-zinc-300">Fullscreen</span>
+            <div className="flex items-center justify-between p-3 rounded-lg border bg-[var(--color-void-elevated)]">
+              <span className="font-mono text-xs text-[var(--color-text)]">Fullscreen</span>
               <StateButton
                 label={fullscreen ? 'ON' : 'OFF'}
                 state={fullscreen ? 'on' : 'off'}
@@ -797,12 +840,13 @@ function LiveEscModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => voi
                     document.exitFullscreen?.();
                   }
                 }}
+                variant="compact"
               />
             </div>
 
             {/* Particles toggle */}
-            <div className="flex items-center justify-between p-2 rounded border border-zinc-800 bg-zinc-950">
-              <span className="font-mono text-xs text-zinc-300">Particles</span>
+            <div className="flex items-center justify-between p-3 rounded-lg border bg-[var(--color-void-elevated)]">
+              <span className="font-mono text-xs text-[var(--color-text)]">Particles</span>
               <StateButton
                 label={particles ? 'ON' : 'OFF'}
                 state={particles ? 'on' : 'off'}
@@ -810,15 +854,16 @@ function LiveEscModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => voi
                   setParticles((v) => !v);
                   soundEngine.playClick();
                 }}
+                variant="compact"
               />
             </div>
           </div>
 
           {/* Master volume */}
-          <div className="mb-3">
-            <label className="flex items-center justify-between text-[10px] font-mono text-zinc-400 mb-1">
+          <div className="mb-4">
+            <label className="flex items-center justify-between font-mono text-[10px] text-[var(--color-text-muted)] mb-2">
               <span>MASTER VOLUME</span>
-              <span className="tabular-nums text-zinc-200">{Math.round(masterVolume * 100)}%</span>
+              <span className="tabular-nums text-[var(--color-text)]">{Math.round(masterVolume * 100)}%</span>
             </label>
             <input
               type="range"
@@ -827,15 +872,15 @@ function LiveEscModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => voi
               step={1}
               value={Math.round(masterVolume * 100)}
               onChange={(e) => handleMasterVolumeChange(Number(e.target.value) / 100)}
-              className="w-full accent-emerald-500"
+              className="input-range input-range-accent-emerald w-full"
             />
           </div>
 
           {/* Reverb mix */}
-          <div className="mb-3">
-            <label className="flex items-center justify-between text-[10px] font-mono text-zinc-400 mb-1">
+          <div className="mb-4">
+            <label className="flex items-center justify-between font-mono text-[10px] text-[var(--color-text-muted)] mb-2">
               <span>REVERB MIX</span>
-              <span className="tabular-nums text-zinc-200">{Math.round(reverbMix * 100)}%</span>
+              <span className="tabular-nums text-[var(--color-text)]">{Math.round(reverbMix * 100)}%</span>
             </label>
             <input
               type="range"
@@ -844,18 +889,18 @@ function LiveEscModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => voi
               step={1}
               value={Math.round(reverbMix * 100)}
               onChange={(e) => handleReverbMixChange(Number(e.target.value) / 100)}
-              className="w-full accent-amber-500"
+              className="input-range input-range-accent-amber w-full"
             />
           </div>
 
           {/* Individual sound volumes */}
-          <h4 className="font-mono text-[10px] tracking-widest text-zinc-400 mb-1.5">SOUND CHANNELS</h4>
+          <h4 className="modal-section-title">SOUND CHANNELS</h4>
           <div className="grid grid-cols-2 gap-2">
             {(SOUND_TYPES as SoundType[]).map((sound) => (
-              <div key={sound} className="flex flex-col gap-1">
-                <label className="flex items-center justify-between text-[10px] font-mono text-zinc-400">
+              <div key={sound} className="flex flex-col gap-1.5">
+                <label className="flex items-center justify-between font-mono text-[10px] text-[var(--color-text-muted)]">
                   <span>{sound.toUpperCase()}</span>
-                  <span className="tabular-nums text-zinc-200">{Math.round(volumes[sound] * 100)}%</span>
+                  <span className="tabular-nums text-[var(--color-text)]">{Math.round(volumes[sound] * 100)}%</span>
                 </label>
                 <input
                   type="range"
@@ -864,7 +909,7 @@ function LiveEscModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => voi
                   step={1}
                   value={Math.round(volumes[sound] * 100)}
                   onChange={(e) => handleVolumeChange(sound, Number(e.target.value) / 100)}
-                  className="w-full accent-emerald-500"
+                  className="input-range input-range-accent-emerald w-full"
                 />
               </div>
             ))}
@@ -872,8 +917,8 @@ function LiveEscModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => voi
         </section>
 
         {/* Footer close */}
-        <footer className="shrink-0 flex items-center justify-end gap-2">
-          <StateButton label="Close" state="on" onClick={onClose} />
+        <footer className="shrink-0 flex items-center justify-end gap-2 border-t border-[var(--color-border)] pt-3">
+          <StateButton label="Close" state="on" onClick={onClose} variant="compact" />
         </footer>
       </div>
     </div>
@@ -883,6 +928,7 @@ function LiveEscModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => voi
 // ---------------------------------------------------------------------------
 // App — Main component
 // ---------------------------------------------------------------------------
+
 export default function App() {
   const [escOpen, setEscOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<StationTab>('SIUR');
@@ -906,12 +952,12 @@ export default function App() {
   return (
     <SimulationProvider>
       <ErrorBoundary>
-        <div className="h-screen w-screen overflow-hidden flex flex-col gap-1.5 p-1.5 bg-[#09090b] text-zinc-100 select-none min-h-0 min-w-0">
+        <div className="h-screen w-screen overflow-hidden flex flex-col gap-2 p-2 bg-[var(--color-void)] text-[var(--color-text)] select-none min-h-0 min-w-0">
           {/* ============================ TIER 1 ============================ */}
-          <header className="shrink-0 flex flex-col gap-1.5 min-w-0">
+          <header className="tier-1">
             {/* Top telemetry header + speed controls + HUD/ESC + ACK/SILENCE pill */}
-            <div className="shrink-0 flex flex-wrap items-center justify-between gap-3 px-2 py-1.5 rounded border border-zinc-800 bg-zinc-950 min-w-0">
-              <div className="text-xs font-mono tracking-widest text-zinc-300 shrink-0">
+            <div className="shrink-0 flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl border panel min-w-0">
+              <div className="text-xs font-mono tracking-widest text-[var(--color-text-dim)] shrink-0">
                 NUCLEONWEB — RBMK-1000
               </div>
               <LiveTelemetryBar />
@@ -927,52 +973,55 @@ export default function App() {
             </div>
 
             {/* 20-Tile Annunciator Fascia — full width, 4 banks × 5 tiles */}
-            <div className="shrink-0 min-w-0">
+            <div className="shrink-0 min-w-0" data-light-source="true">
               <LiveAnnunciatorBank />
             </div>
           </header>
 
           {/* ============================ TIER 2 ============================ */}
-          <section className="h-[44%] min-h-0 grid grid-cols-12 gap-1.5 min-w-0">
-            {/* Left: RBMK Core (col-span-4) */}
-            <div className="col-span-4 min-h-0 min-w-0">
-              <div className="w-full h-full min-h-0 min-w-0">
+          <section className="tier-2 min-h-0">
+            {/* Left: RBMK Core */}
+            <div className="min-h-0 min-w-0 panel overflow-hidden">
+              <div className="w-full h-full min-h-0 min-w-0 p-2">
                 <LiveRBMKCore />
               </div>
             </div>
 
-            {/* Center: 6 Analog Gauges in 3×2 grid (col-span-5) */}
-            <div className="col-span-5 min-h-0 min-w-0 grid grid-cols-3 grid-rows-2 gap-1.5">
+            {/* Center: 6 Analog Gauges in 3×2 grid */}
+            <div className="min-h-0 min-w-0 grid grid-cols-3 grid-rows-2 gap-2 p-2">
               <LiveAnalogGauges />
             </div>
 
             {/* Right: TurbineGridPanel telemetry + Synchroscope */}
-            <div className="col-span-3 min-h-0 min-w-0 flex flex-col gap-1.5">
-              <div className="flex-1 min-h-0 min-w-0">
+            <div className="min-h-0 min-w-0 flex flex-col gap-2">
+              <div className="flex-1 min-h-0 min-w-0 panel overflow-hidden">
                 <LiveTurbineGridPanel />
               </div>
-              <div className="flex-1 min-h-0 min-w-0">
+              <div className="flex-1 min-h-0 min-w-0 panel overflow-hidden p-2">
                 <Synchroscope phaseDegrees={8} generatorName="TG-1" />
               </div>
             </div>
           </section>
 
           {/* ============================ TIER 3 ============================ */}
-          <section className="flex-1 min-h-0 flex flex-col gap-1.5 min-w-0">
+          <section className="tier-3 min-h-0">
             {/* Tab Bar */}
-            <div className="h-9 shrink-0 flex items-stretch gap-1.5 min-w-0" role="tablist">
+            <div className="station-tabs" role="tablist">
               {STATION_TABS.map((tab) => (
                 <StateButton
                   key={tab.id}
                   label={tab.label}
                   state={activeTab === tab.id ? 'on' : 'off'}
                   onClick={() => setActiveTab(tab.id)}
+                  variant="compact"
+                  role="tab"
+                  aria-selected={activeTab === tab.id}
                 />
               ))}
             </div>
 
             {/* Active Panel */}
-            <div className="flex-1 min-h-0 min-w-0">
+            <div className="flex-1 min-h-0 min-w-0 panel overflow-hidden">
               {activeTab === 'SIUR' && <LiveSIURPanel />}
               {activeTab === 'COOLANT' && <LiveCoolantFeedwaterPanel />}
               {activeTab === 'SIUT' && <LiveTurbineGridPanel />}

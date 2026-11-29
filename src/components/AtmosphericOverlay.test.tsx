@@ -91,7 +91,7 @@ describe('AtmosphericOverlay rendering', () => {
     for (const cls of [
       'fixed',
       'inset-0',
-      'z-30',
+      'z-[var(--z-atmospheric)]',
       'pointer-events-none',
       'bg-transparent',
       MIX_BLEND_SCREEN_CLASS,
@@ -100,14 +100,14 @@ describe('AtmosphericOverlay rendering', () => {
     }
 
     expect(OVERLAY_CLASSES.split(' ')).toEqual(
-      expect.arrayContaining(['fixed', 'inset-0', 'z-30', 'pointer-events-none', 'bg-transparent']),
+      expect.arrayContaining(['fixed', 'inset-0', 'z-[var(--z-atmospheric)]', 'pointer-events-none', 'bg-transparent']),
     );
     expect(canvas!.getAttribute('aria-hidden')).toBe('true');
   });
 
   it('applies a subtle mix-blend-screen halation vignette with transparent stops', () => {
     expect(HALATION_VIGNETTE).toBe(
-      'radial-gradient(circle at center, rgba(255,255,255,0.03) 0%, transparent 70%)',
+      'radial-gradient(circle at center, rgba(255,255,255,0.025) 0%, transparent 65%)',
     );
 
     const ctx = createMockCtx();
@@ -154,14 +154,14 @@ describe('AtmosphericOverlay animation', () => {
     expect(ctx.globalCompositeOperation).not.toBe('copy');
   });
 
-  it('renders ~45 small dust motes per frame', () => {
+  it('renders ~50 small dust motes per frame', () => {
     const ctx = createMockCtx();
     mockCanvasContext(ctx);
 
     render(<AtmosphericOverlay />);
     rafCallback!(16);
 
-    expect(DUST_MOTE_COUNT).toBe(45);
+    expect(DUST_MOTE_COUNT).toBe(50);
     expect(ctx.arc).toHaveBeenCalledTimes(DUST_MOTE_COUNT);
     expect(ctx.fill).toHaveBeenCalledTimes(DUST_MOTE_COUNT);
     // small circles, 1–2 px specks

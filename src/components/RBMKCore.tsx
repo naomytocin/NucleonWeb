@@ -2,7 +2,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, JSX, MouseEvent as ReactMouseEvent } from 'react';
 
 /**
- * RBMKCore — interactive circular-stepped RBMK-1000 core mimic map.
+ * RBMKCore — Interactive circular-stepped RBMK-1000 core mimic map.
  *
  * A unique-keyed ~613-cell circular core grid rendered inside a
  * centered, responsive `viewBox="0 0 320 320"` SVG. Every cell is a square
@@ -175,31 +175,34 @@ function rgbString(c: RGB): string {
   return `rgb(${Math.round(c[0])}, ${Math.round(c[1])}, ${Math.round(c[2])})`;
 }
 
-const FUEL_IDLE: RGB = hexToRgb('#0b2a1e'); // dark graphite, idle
-const FUEL_AMBER: RGB = hexToRgb('#b45309'); // warming amber
-const FUEL_HOT: RGB = hexToRgb('#dc2626'); // hot thermal glow
-const VOID_STEAM: RGB = hexToRgb('#1e3a8a'); // coolant void → steam blue
-const CORE_BG: RGB = hexToRgb('#09090b');
+// Color palette for fuel channels
+const FUEL_IDLE: RGB = [11, 42, 30];      // #0b2a1e - dark graphite, idle
+const FUEL_WARM: RGB = [180, 83, 9];      // #b45309 - warming amber
+const FUEL_HOT: RGB = [220, 38, 38];      // #dc2626 - hot thermal glow
+const FUEL_CRITICAL: RGB = [255, 100, 50]; // Critical power
+const VOID_STEAM: RGB = [30, 58, 138];    // #1e3a8a - coolant void → steam blue
+const CORE_BG: RGB = [9, 9, 11];          // #09090b
 
 /** Fuel-cell fill: thermal ramp by power intensity + void shift. */
 export function fuelFill(voidPct: number, powerPct: number): string {
   const v = clampPct(voidPct) / 100;
   const p = clampPct(powerPct) / 100;
-  let base = mix(FUEL_IDLE, FUEL_AMBER, p);
+  let base = mix(FUEL_IDLE, FUEL_WARM, p);
   base = mix(base, FUEL_HOT, p * p);
+  base = mix(base, FUEL_CRITICAL, Math.max(0, p - 0.9) * 10);
   base = mix(base, VOID_STEAM, v * 0.35);
   return rgbString(base);
 }
 
 const ROD_COLORS: Record<string, RGB> = {
-  RR: hexToRgb('#f59e0b'), // amber — manual control
-  AR: hexToRgb('#22d3ee'), // cyan — automatic regulation
-  USP: hexToRgb('#a78bfa'), // violet — short bottom-entry
-  AZ: hexToRgb('#ef4444'), // red — emergency protection / scram
+  RR: [245, 158, 11],   // amber — manual control
+  AR: [34, 211, 238],   // cyan — automatic regulation
+  USP: [167, 139, 250], // violet — short bottom-entry
+  AZ: [239, 68, 68],    // red — emergency protection / scram
 };
 
 function rodRgb(type: string): RGB {
-  return ROD_COLORS[type.toUpperCase()] ?? hexToRgb('#e4e4e7');
+  return ROD_COLORS[type.toUpperCase()] ?? [228, 228, 231];
 }
 
 // ---------------------------------------------------------------------------
@@ -322,7 +325,11 @@ export function RBMKCore(props: RBMKCoreProps): JSX.Element {
   const crossY = hoveredCell ? (hoveredCell.row + 0.5) * CELL : 0;
 
   return (
-    <div ref={wrapperRef} className="relative w-full h-full" data-testid="rbmk-core">
+    <div
+      ref={wrapperRef}
+      className="relative w-full h-full bg-grid-subtle"
+      data-testid="rbmk-core"
+    >
       <svg
         xmlns="http://www.w3.org/2000/svg"
         viewBox={`0 0 ${VIEW} ${VIEW}`}
@@ -331,10 +338,23 @@ export function RBMKCore(props: RBMKCoreProps): JSX.Element {
         aria-label="RBMK-1000 reactor core mimic map, circular core ~613 channels"
         data-testid="rbmk-core-svg"
       >
-        {/* core background — obsidian fills the entire viewBox; inactive margin shows this */}
+        {/* Core background — obsidian fills the entire viewBox; inactive margin shows this */}
         <rect x={0} y={0} width={VIEW} height={VIEW} fill={rgbString(CORE_BG)} />
 
-        {/* row/column crosshairs for the hovered cell */}
+        {/* Circular core boundary */}
+        <circle
+          cx={VIEW / 2}
+          cy={VIEW / 2}
+          r={VIEW / 2 * 0.98}
+          fill="none"
+          stroke="var(--color-border-strong)"
+          strokeWidth={1}
+          strokeDasharray="4 4"
+          opacity="0.3"
+          pointerEvents="none"
+        />
+
+        {/* Row/column crosshairs for the hovered cell */}
         {hoveredCell && (
           <g className="rbmk-crosshairs" aria-hidden="true">
             <rect
@@ -344,8 +364,8 @@ export function RBMKCore(props: RBMKCoreProps): JSX.Element {
               y={hoveredCell.row * CELL}
               width={VIEW}
               height={CELL}
-              fill="#e4e4e7"
-              fillOpacity={0.06}
+              fill="var(--color-text)"
+              fillOpacity={0.03}
               pointerEvents="none"
             />
             <rect
@@ -355,8 +375,8 @@ export function RBMKCore(props: RBMKCoreProps): JSX.Element {
               y={0}
               width={CELL}
               height={VIEW}
-              fill="#e4e4e7"
-              fillOpacity={0.06}
+              fill="var(--color-text)"
+              fillOpacity={0.03}
               pointerEvents="none"
             />
             <line
@@ -365,9 +385,10 @@ export function RBMKCore(props: RBMKCoreProps): JSX.Element {
               y1={0}
               x2={crossX}
               y2={VIEW}
-              stroke="#f8fafc"
+              stroke="var(--color-text)"
               strokeWidth={0.5}
-              strokeDasharray="2 2"
+              strokeDasharray="3 3"
+              strokeOpacity="0.2"
               pointerEvents="none"
             />
             <line
@@ -376,9 +397,10 @@ export function RBMKCore(props: RBMKCoreProps): JSX.Element {
               y1={crossY}
               x2={VIEW}
               y2={crossY}
-              stroke="#f8fafc"
+              stroke="var(--color-text)"
               strokeWidth={0.5}
-              strokeDasharray="2 2"
+              strokeDasharray="3 3"
+              strokeOpacity="0.2"
               pointerEvents="none"
             />
           </g>
@@ -405,7 +427,7 @@ export function RBMKCore(props: RBMKCoreProps): JSX.Element {
           const fill = rgbString(baseFillRGB);
           const stroke = rod
             ? rgbString(rodRgb(cell.type))
-            : '#27272a';
+            : 'var(--color-border)';
 
           const className = [
             'rbmk-cell',
@@ -444,8 +466,8 @@ export function RBMKCore(props: RBMKCoreProps): JSX.Element {
               height={rect.h}
               rx={CELL_RX}
               fill={fill}
-              stroke={isHovered ? '#f8fafc' : stroke}
-              strokeWidth={isHovered ? 1.2 : 0.5}
+              stroke={isHovered ? 'var(--color-text)' : stroke}
+              strokeWidth={isHovered ? 1.5 : 0.5}
               vectorEffect="non-scaling-stroke"
               style={style}
               role="gridcell"
@@ -482,7 +504,7 @@ export function RBMKCore(props: RBMKCoreProps): JSX.Element {
                 height={gaugeH}
                 rx={round4(gaugeW * 0.25)}
                 fill={trackColor}
-                stroke="#3f3f46"
+                stroke="var(--color-border)"
                 strokeWidth={0.25}
                 pointerEvents="none"
                 aria-hidden="true"
@@ -512,7 +534,7 @@ export function RBMKCore(props: RBMKCoreProps): JSX.Element {
       {/* Floating tooltip: absolute, dark, pointer-events-none, tabular-nums. */}
       {hoveredCell && hovered && (
         <div
-          className="rbmk-tooltip pointer-events-none absolute z-50 min-w-[150px] rounded-md border border-zinc-700 bg-zinc-950/95 px-2.5 py-2 text-[10px] leading-tight text-zinc-100 shadow-lg tabular-nums"
+          className="tooltip animate-fade-in"
           style={{
             left: hovered.left,
             top: hovered.top,
@@ -522,32 +544,32 @@ export function RBMKCore(props: RBMKCoreProps): JSX.Element {
           role="tooltip"
           data-testid="rbmk-tooltip"
         >
-          <div className="mb-1 font-semibold uppercase tracking-wide text-zinc-400">
+          <div className="mb-2 pb-2 border-b border-[var(--color-border)] font-semibold uppercase tracking-wider text-[var(--color-text-dim)]">
             RBMK-1000 · {hoveredCell.isRod ? 'Control Rod' : 'Fuel Channel'}
           </div>
-          <dl className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 tabular-nums">
-            <dt className="text-zinc-400">Coordinate</dt>
-            <dd className="tabular-nums text-zinc-100" data-testid="tooltip-coordinate">
+          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 tabular-nums">
+            <dt className="text-[var(--color-text-muted)]">Coordinate</dt>
+            <dd className="text-[var(--color-text)]" data-testid="tooltip-coordinate">
               R{hoveredCell.row} C{hoveredCell.col} · {cellKey(hoveredCell.row, hoveredCell.col)}
             </dd>
 
-            <dt className="text-zinc-400">Channel/Rod Type</dt>
-            <dd className="tabular-nums text-zinc-100" data-testid="tooltip-type">
+            <dt className="text-[var(--color-text-muted)]">Channel/Rod Type</dt>
+            <dd className="text-[var(--color-text)]" data-testid="tooltip-type">
               {hoveredCell.type}
             </dd>
 
-            <dt className="text-zinc-400">Insertion %</dt>
-            <dd className="tabular-nums text-zinc-100" data-testid="tooltip-insertion">
+            <dt className="text-[var(--color-text-muted)]">Insertion %</dt>
+            <dd className="text-[var(--color-text)]" data-testid="tooltip-insertion">
               {formatPct(hoveredCell.insertion)}
             </dd>
 
-            <dt className="text-zinc-400">Local MW</dt>
-            <dd className="tabular-nums text-zinc-100" data-testid="tooltip-power">
+            <dt className="text-[var(--color-text-muted)]">Local MW</dt>
+            <dd className="text-[var(--color-text)]" data-testid="tooltip-power">
               {formatNumber(hoveredCell.power)}
             </dd>
 
-            <dt className="text-zinc-400">Void %</dt>
-            <dd className="tabular-nums text-zinc-100" data-testid="tooltip-void">
+            <dt className="text-[var(--color-text-muted)]">Void %</dt>
+            <dd className="text-[var(--color-text)]" data-testid="tooltip-void">
               {formatPct(hoveredCell.void)}
             </dd>
           </dl>

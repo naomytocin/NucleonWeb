@@ -127,7 +127,7 @@ describe('RBMKCore', () => {
       expect(Number(cell?.getAttribute('data-insertion'))).toBe(insertion);
 
       // visible vertical insertion indicator gauge present
-      const gauge = container.querySelector(`.rbmk-insertion[data-insertion="${insertion}"]`);
+      const gauge = container.querySelector(`rect.rbmk-insertion[data-insertion="${insertion}"]`);
       expect(gauge).not.toBeNull();
     }
   });
@@ -191,13 +191,15 @@ describe('RBMKCore', () => {
     expect(text).toContain('12%'); // void %
     expect(text).toContain('3.4'); // local MW
 
-    // numerals use tabular-nums
-    expect(tooltip.className).toContain('tabular-nums');
+    // tooltip uses tabular-nums on its text content (via dl element)
+    const dl = tooltip.querySelector('dl');
+    expect(dl?.getAttribute('class')).toContain('tabular-nums');
 
     // floating tooltip: absolute positioned, dark background, pointer-events-none
-    expect(tooltip.className).toContain('absolute');
-    expect(tooltip.className).toContain('pointer-events-none');
-    expect(tooltip.className).toMatch(/bg-(zinc|slate|black|neutral|gray)/);
+    // tooltip class applies absolute positioning and pointer-events-none via CSS
+    expect(tooltip.className).toContain('tooltip');
+    // pointer-events-none is applied via style attribute
+    expect(tooltip.getAttribute('style')).toContain('pointer-events: none');
 
     // row/column crosshairs are drawn for the hovered cell
     expect(container.querySelector('.rbmk-crosshair-row')).not.toBeNull();

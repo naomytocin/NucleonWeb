@@ -3,112 +3,123 @@ import { describe, expect, it } from 'vitest';
 
 import { StateButton, type StateButtonState } from './StateButton';
 
-const BASE_CLASSES = [
-  'font-mono',
-  'border',
-  'rounded',
-  'px-4',
-  'py-2',
-  'text-sm',
-  'transition-all',
-  'focus:outline-none',
-  'focus:ring-2',
-];
-
-const CASES: Array<{
-  state: StateButtonState;
-  stateClasses: string[];
-  dotClasses: string[];
-  isLightSource: boolean;
-}> = [
-  {
-    state: 'off',
-    stateClasses: [
-      'border-red-500/70',
-      'bg-red-950/60',
-      'text-red-200',
-      'shadow-[0_0_10px_rgba(239,68,68,0.22)]',
-    ],
-    dotClasses: [
-      'inline-block',
-      'w-2',
-      'h-2',
-      'rounded-full',
-      'bg-red-500',
-      'shadow-[0_0_6px_rgba(239,68,68,0.6)]',
-    ],
-    isLightSource: false,
-  },
-  {
-    state: 'transitioning',
-    stateClasses: [
-      'border-amber-400',
-      'bg-amber-950/80',
-      'text-amber-200',
-      'shadow-[0_0_14px_rgba(250,204,21,0.5)]',
-      'amber-step-blink',
-    ],
-    dotClasses: [
-      'inline-block',
-      'w-2',
-      'h-2',
-      'rounded-full',
-      'bg-amber-400',
-      'shadow-[0_0_6px_rgba(250,204,21,0.6)]',
-    ],
-    isLightSource: true,
-  },
-  {
-    state: 'on',
-    stateClasses: [
-      'border-emerald-400/75',
-      'bg-emerald-950/60',
-      'text-emerald-200',
-      'shadow-[0_0_12px_rgba(16,185,129,0.32)]',
-    ],
-    dotClasses: [
-      'inline-block',
-      'w-2',
-      'h-2',
-      'rounded-full',
-      'bg-emerald-400',
-      'shadow-[0_0_6px_rgba(16,185,129,0.6)]',
-    ],
-    isLightSource: true,
-  },
-];
-
 describe('StateButton', () => {
-  it.each(CASES)('renders the $state state', (testCase) => {
+  it('renders the off state', () => {
     const { container } = render(
-      <StateButton label="Reactor Pump" state={testCase.state} />,
+      <StateButton label="Reactor Pump" state="off" />,
     );
 
     const button = screen.getByRole('button', { name: 'Reactor Pump' });
 
-    expect(button.getAttribute('data-state')).toBe(testCase.state);
-
-    for (const className of [...BASE_CLASSES, ...testCase.stateClasses]) {
-      expect(button.classList.contains(className)).toBe(true);
-    }
-
-    expect(button.hasAttribute('data-light-source')).toBe(
-      testCase.isLightSource,
-    );
+    expect(button.getAttribute('data-state')).toBe('off');
+    expect(button.getAttribute('class')).toContain('btn-state-off');
+    expect(button.hasAttribute('data-light-source')).toBe(false);
 
     const dot = button.querySelector('span[aria-hidden="true"]');
     expect(dot).not.toBeNull();
+    expect(dot?.getAttribute('class')).toContain('status-dot-off');
+  });
 
-    for (const className of testCase.dotClasses) {
-      expect(dot?.classList.contains(className)).toBe(true);
-    }
-
-    const style = container.querySelector('style')?.textContent ?? '';
-    expect(style).toContain('@keyframes amber-step-blink');
-    expect(style).toContain('0%, 49% { opacity: 1; }');
-    expect(style).toContain('50%, 100% { opacity: 0.2; }');
-    expect(style).toContain(
-      'animation: amber-step-blink 0.35s steps(1, end) infinite;',
+  it('renders the transitioning state', () => {
+    const { container } = render(
+      <StateButton label="Reactor Pump" state="transitioning" />,
     );
+
+    const button = screen.getByRole('button', { name: 'Reactor Pump' });
+
+    expect(button.getAttribute('data-state')).toBe('transitioning');
+    expect(button.getAttribute('class')).toContain('btn-state-transitioning');
+    expect(button.hasAttribute('data-light-source')).toBe(true);
+
+    const dot = button.querySelector('span[aria-hidden="true"]');
+    expect(dot).not.toBeNull();
+    expect(dot?.getAttribute('class')).toContain('status-dot-transitioning');
+  });
+
+  it('renders the on state', () => {
+    const { container } = render(
+      <StateButton label="Reactor Pump" state="on" />,
+    );
+
+    const button = screen.getByRole('button', { name: 'Reactor Pump' });
+
+    expect(button.getAttribute('data-state')).toBe('on');
+    expect(button.getAttribute('class')).toContain('btn-state-on');
+    expect(button.hasAttribute('data-light-source')).toBe(true);
+
+    const dot = button.querySelector('span[aria-hidden="true"]');
+    expect(dot).not.toBeNull();
+    expect(dot?.getAttribute('class')).toContain('status-dot-on');
+  });
+
+  it('renders the critical state', () => {
+    const { container } = render(
+      <StateButton label="AZ-5 SCRAM" state="critical" />,
+    );
+
+    const button = screen.getByRole('button', { name: 'AZ-5 SCRAM' });
+
+    expect(button.getAttribute('data-state')).toBe('critical');
+    expect(button.getAttribute('class')).toContain('btn-state-critical');
+    expect(button.hasAttribute('data-light-source')).toBe(true);
+  });
+
+  it('renders with commandedOn + actualProgress API', () => {
+    const { container } = render(
+      <StateButton label="MCP 1" commandedOn={true} actualProgress={0.5} />,
+    );
+
+    const button = screen.getByRole('button', { name: 'MCP 1' });
+
+    expect(button.getAttribute('data-state')).toBe('transitioning');
+    expect(button.getAttribute('class')).toContain('btn-state-transitioning');
+  });
+
+  it('renders as fully on when commandedOn and actualProgress >= 0.98', () => {
+    const { container } = render(
+      <StateButton label="MCP 1" commandedOn={true} actualProgress={1} />,
+    );
+
+    const button = screen.getByRole('button', { name: 'MCP 1' });
+
+    expect(button.getAttribute('data-state')).toBe('on');
+    expect(button.getAttribute('class')).toContain('btn-state-on');
+  });
+
+  it('renders as fully off when commandedOn false and actualProgress <= 0.02', () => {
+    const { container } = render(
+      <StateButton label="MCP 1" commandedOn={false} actualProgress={0} />,
+    );
+
+    const button = screen.getByRole('button', { name: 'MCP 1' });
+
+    expect(button.getAttribute('data-state')).toBe('off');
+    expect(button.getAttribute('class')).toContain('btn-state-off');
+  });
+
+  it('includes amber-step-blink animation in style', () => {
+    render(<StateButton label="Test" state="transitioning" />);
+
+    const style = document.querySelector('style')?.textContent ?? '';
+    expect(style).toContain('@keyframes amber-step-blink');
+    expect(style).toContain('animation: amber-step-blink');
+  });
+
+  it('handles disabled state', () => {
+    const { container } = render(
+      <StateButton label="Test" state="on" disabled={true} />,
+    );
+
+    const button = screen.getByRole('button', { name: 'Test' });
+    expect(button).toBeDisabled();
+  });
+
+  it('calls onClick when clicked', () => {
+    const handleClick = vi.fn();
+    render(<StateButton label="Test" state="off" onClick={handleClick} />);
+
+    const button = screen.getByRole('button', { name: 'Test' });
+    button.click();
+    expect(handleClick).toHaveBeenCalledTimes(1);
   });
 });

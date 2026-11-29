@@ -1,21 +1,17 @@
 import type { JSX } from 'react';
 
 /**
- * AnalogGauge — clean minimalist analog gauge for the RBMK-1000 control room.
+ * AnalogGauge — Refined industrial analog gauge for RBMK-1000 control room.
  *
- * viewBox="0 0 200 175" with the SVG dial only (arc, ticks, needle, hub).
- * Label and digital readout are HTML elements above/below the SVG to avoid
- * text-dial overlap.
- *
- * Arc spans -120° to +120° (top-centered, min at bottom-left, max at bottom-right).
- * Only 3 tick labels: Min at -120°, Mid at 0°, Max at +120°, placed OUTSIDE arc radius (r=72).
- * Thin needle: native SVG <line> rotated with transform="rotate(<angle> 100 87.5)" locked to center pivot.
- * Center hub cap: small circle at center.
- * Digital readout: tabular-nums text-sm font-semibold, below the SVG dial.
- * value displayed cleanly: Math.round() or .toFixed(1)/.toFixed(2) — NEVER raw floating-point.
- * dangerZone: needle turns red-500 while value inside it.
- * Responsive w-full h-full.
+ * Features:
+ * - ViewBox 200x175 with arc from -120° to +120° (top-centered)
+ * - 3 tick labels (Min, Mid, Max) placed outside arc radius
+ * - Thin needle with locked pivot, danger zone color change
+ * - Digital readout below dial with tabular-nums
+ * - Smooth needle animation via CSS transition
+ * - Responsive w-full h-full
  */
+
 export interface AnalogGaugeProps {
   /** Text label rendered above the dial (HTML). */
   label: string;
@@ -25,14 +21,14 @@ export interface AnalogGaugeProps {
   min: number;
   /** Scale maximum. */
   max: number;
-  /** Unit suffix appended to the digital readout (e.g. "°C", "kW", "%"). */
+  /** Unit suffix appended to the digital readout (e.g., "MWth", "MPa", "%"). */
   unit: string;
-  /** @deprecated Fixed at 3 tick labels (Min, Mid, Max). Kept for compatibility. */
-  tickCount?: number;
-  /** Optional danger band in value units; needle turns red-500 while value is inside it. */
+  /** Optional danger band in value units; needle turns critical red while value is inside it. */
   dangerZone?: { min: number; max: number };
   /** Optional formatted readout text for the digital display. If not provided, value is formatted automatically. */
   readout?: string;
+  /** Gauge size variant */
+  size?: 'default' | 'compact' | 'large';
 }
 
 export type DangerZone = AnalogGaugeProps['dangerZone'];
@@ -42,7 +38,7 @@ const VIEWBOX_HEIGHT = 175;
 const CENTER_X = VIEWBOX_WIDTH / 2; // 100
 const CENTER_Y = 87.5; // pivot point, leaving room below for readout
 const ARC_RADIUS = 70; // main arc radius
-const LABEL_RADIUS = 72; // tick labels placed OUTSIDE arc radius
+const LABEL_RADIUS = 78; // tick labels placed outside arc radius
 const NEEDLE_LENGTH = 58; // needle reaches near arc
 const START_ANGLE_DEG = -120; // min at bottom-left
 const END_ANGLE_DEG = 120; // max at bottom-right
@@ -78,10 +74,8 @@ function valueToAngle(value: number, min: number, max: number): number {
 function formatNumber(v: number): string {
   if (!Number.isFinite(v)) return '—';
   if (Object.is(v, -0)) return '0';
-  // Round to 2 decimal places max, trim trailing zeros
   const rounded = Math.round(v * 100) / 100;
   if (Number.isInteger(rounded)) return String(rounded);
-  // Check if 1 decimal is enough
   const oneDecimal = Math.round(v * 10) / 10;
   if (Math.abs(oneDecimal - rounded) < 0.001) return String(oneDecimal);
   return String(rounded);
@@ -95,15 +89,22 @@ function inDanger(value: number, zone: { min: number; max: number } | undefined)
   return value >= lo && value <= hi;
 }
 
+function buildArcPath(startAngle: number, endAngle: number, radius: number): string {
+  const start = pointAt(startAngle, radius);
+  const end = pointAt(endAngle, radius);
+  const largeArcFlag = Math.abs(endAngle - startAngle) > 180 ? 1 : 0;
+  const sweepFlag = endAngle >= startAngle ? 1 : 0;
+  return `M ${fmt(start.x)} ${fmt(start.y)} A ${radius} ${radius} 0 ${largeArcFlag} ${sweepFlag} ${fmt(end.x)} ${fmt(end.y)}`;
+}
+
 export default function AnalogGauge(props: AnalogGaugeProps): JSX.Element {
-  const { label, value, min, max, unit, dangerZone, readout } = props;
+  const { label, value, min, max, unit, dangerZone, readout, size = 'default' } = props;
 
   const angle = round4(valueToAngle(value, min, max));
   const danger = inDanger(value, dangerZone);
-  const needleColor = danger ? '#ef4444' : '#a1a1aa';
+  const safeValue = Number.isFinite(value) ? value : undefined;
 
   const displayReadout = readout ?? `${formatNumber(value)}${unit ? ` ${unit}` : ''}`;
-  const safeValue = Number.isFinite(value) ? value : undefined;
 
   // Only 3 tick labels: Min, Mid, Max
   const tickLabels = [
@@ -112,10 +113,25 @@ export default function AnalogGauge(props: AnalogGaugeProps): JSX.Element {
     { angle: END_ANGLE_DEG, value: max, label: formatNumber(max) },
   ];
 
+  // Minor ticks (every 10% of range)
+  const minorTicks: number[] = [];
+  for (let i = 1; i <= 23; i++) {
+    if (i % 12 !== 0) { // Skip major tick positions
+      const angle = START_ANGLE_DEG + (i / 24) * SWEEP_DEG;
+      minorTicks.push(angle);
+    }
+  }
+
+  const sizeClasses = {
+    default: 'w-full h-full',
+    compact: 'w-full h-full max-w-[160px]',
+    large: 'w-full h-full max-w-[280px]',
+  }[size];
+
   return (
-    <div className="w-full h-full flex flex-col items-center gap-1">
+    <div className={`flex flex-col items-center gap-1.5 ${sizeClasses}`} data-testid="analog-gauge">
       {/* Gauge label — HTML text above the SVG dial */}
-      <div className="text-[11px] font-medium tracking-wider uppercase text-zinc-400 mb-1">
+      <div className="text-[10px] font-medium tracking-wider uppercase text-[var(--color-text-muted)] mb-0.5">
         {label}
       </div>
 
@@ -131,81 +147,88 @@ export default function AnalogGauge(props: AnalogGaugeProps): JSX.Element {
         aria-valuenow={safeValue}
         aria-valuemin={Number.isFinite(min) ? min : undefined}
         aria-valuemax={Number.isFinite(max) ? max : undefined}
-        data-testid="analog-gauge"
+        data-testid="analog-gauge-svg"
       >
-        {/* Main arc track */}
-        <path
-          d={(() => {
-            const start = pointAt(START_ANGLE_DEG, ARC_RADIUS);
-            const end = pointAt(END_ANGLE_DEG, ARC_RADIUS);
-            const largeArcFlag = 1; // 240° > 180°
-            const sweepFlag = 1;
-            return `M ${fmt(start.x)} ${fmt(start.y)} A ${ARC_RADIUS} ${ARC_RADIUS} 0 ${largeArcFlag} ${sweepFlag} ${fmt(end.x)} ${fmt(end.y)}`;
-          })()}
-          fill="none"
-          stroke="#3f3f46"
-          strokeWidth={2}
+        {/* Dial face background */}
+        <circle
+          cx={CENTER_X}
+          cy={CENTER_Y}
+          r={ARC_RADIUS + 8}
+          className="gauge-dial"
         />
 
-        {/* Optional danger zone along the arc */}
+        {/* Main arc track */}
+        <path
+          d={buildArcPath(START_ANGLE_DEG, END_ANGLE_DEG, ARC_RADIUS)}
+          className="gauge-arc-track"
+        />
+
+        {/* Danger zone along the arc */}
         {dangerZone && Number.isFinite(dangerZone.min) && Number.isFinite(dangerZone.max) && (() => {
           const lo = clamp(Math.min(dangerZone.min, dangerZone.max), min, max);
           const hi = clamp(Math.max(dangerZone.min, dangerZone.max), min, max);
           if (hi <= lo) return null;
           const startAngle = valueToAngle(lo, min, max);
           const endAngle = valueToAngle(hi, min, max);
-          const start = pointAt(startAngle, ARC_RADIUS);
-          const end = pointAt(endAngle, ARC_RADIUS);
-          const largeArcFlag = Math.abs(endAngle - startAngle) > 180 ? 1 : 0;
-          const sweepFlag = endAngle >= startAngle ? 1 : 0;
           return (
             <path
-              className="danger-zone"
-              d={`M ${fmt(start.x)} ${fmt(start.y)} A ${ARC_RADIUS} ${ARC_RADIUS} 0 ${largeArcFlag} ${sweepFlag} ${fmt(end.x)} ${fmt(end.y)}`}
-              fill="none"
-              stroke="#ef4444"
-              strokeWidth={3}
+              className="gauge-arc-danger"
+              d={buildArcPath(startAngle, endAngle, ARC_RADIUS + 2)}
               aria-hidden="true"
             />
           );
         })()}
 
-        {/* Tick marks at Min, Mid, Max (hairlines on the arc) */}
-        <g className="ticks" aria-hidden="true">
+        {/* Minor ticks */}
+        <g className="ticks-minor" aria-hidden="true">
+          {minorTicks.map((angle, i) => {
+            const outer = pointAt(angle, ARC_RADIUS);
+            const inner = pointAt(angle, ARC_RADIUS - 4);
+            return (
+              <line
+                key={`minor-${i}`}
+                className="gauge-tick"
+                x1={fmt(outer.x)}
+                y1={fmt(outer.y)}
+                x2={fmt(inner.x)}
+                y2={fmt(inner.y)}
+                strokeOpacity="0.4"
+              />
+            );
+          })}
+        </g>
+
+        {/* Major tick marks at Min, Mid, Max */}
+        <g className="ticks-major" aria-hidden="true">
           {tickLabels.map((t, i) => {
             const outer = pointAt(t.angle, ARC_RADIUS);
-            const inner = pointAt(t.angle, ARC_RADIUS - 8);
+            const inner = pointAt(t.angle, ARC_RADIUS - 10);
             return (
-              <g key={i}>
+              <g key={`major-${i}`}>
                 <line
-                  className="tick"
+                  className="gauge-tick gauge-tick-major"
                   x1={fmt(outer.x)}
                   y1={fmt(outer.y)}
                   x2={fmt(inner.x)}
                   y2={fmt(inner.y)}
-                  stroke="#a1a1aa"
-                  strokeWidth={1}
                 />
               </g>
             );
           })}
         </g>
 
-        {/* Tick labels: ONLY 3 — Min, Mid, Max — placed OUTSIDE arc radius (r=72) */}
+        {/* Tick labels: ONLY 3 — Min, Mid, Max — placed OUTSIDE arc radius */}
         <g className="tick-labels" aria-hidden="true">
           {tickLabels.map((t, i) => {
             const pos = pointAt(t.angle, LABEL_RADIUS);
             return (
               <text
                 key={i}
-                className="tick-label tabular-nums"
+                className="gauge-tick-label"
                 x={fmt(pos.x)}
                 y={fmt(pos.y)}
                 textAnchor="middle"
                 dominantBaseline="central"
-                fontSize={9}
-                fill="#a1a1aa"
-                style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 500 }}
               >
                 {t.label}
               </text>
@@ -215,7 +238,7 @@ export default function AnalogGauge(props: AnalogGaugeProps): JSX.Element {
 
         {/* Needle: native SVG line, pivot locked to (100, 87.5) */}
         <line
-          className="needle"
+          className={`gauge-needle ${danger ? 'gauge-needle-danger' : ''}`}
           data-testid="needle"
           data-angle={angle}
           data-value={safeValue}
@@ -223,18 +246,19 @@ export default function AnalogGauge(props: AnalogGaugeProps): JSX.Element {
           y1={CENTER_Y}
           x2={CENTER_X}
           y2={CENTER_Y - NEEDLE_LENGTH}
-          stroke={needleColor}
-          strokeWidth={1.5}
-          strokeLinecap="round"
-          transform={`rotate(${angle} ${CENTER_X} ${CENTER_Y})`}
+          style={{
+            transform: `rotate(${angle}deg)`,
+            transformOrigin: `${CENTER_X}px ${CENTER_Y}px`,
+            transition: 'transform 0.15s ease-out',
+          }}
         />
 
         {/* Center hub cap */}
-        <circle className="hub" cx={CENTER_X} cy={CENTER_Y} r={4} fill="#e4e4e7" stroke="#18181b" strokeWidth={1} />
+        <circle className="gauge-hub" cx={CENTER_X} cy={CENTER_Y} r={5} />
       </svg>
 
-      {/* Digital readout: tabular-nums, anchored BELOW pivot at y=148 (well clear of dial) */}
-      <div className="tabular-nums text-sm font-semibold text-zinc-100 mt-1" data-testid="readout">
+      {/* Digital readout: tabular-nums, anchored below pivot */}
+      <div className="font-mono tabular-nums text-sm font-semibold text-[var(--color-text)]" data-testid="readout">
         {displayReadout}
       </div>
     </div>
