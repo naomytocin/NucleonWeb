@@ -71,7 +71,7 @@ export default function Synchroscope(props: SynchroscopeProps): JSX.Element {
     <div className="w-full h-full flex flex-col items-center gap-1">
       {/* Generator name badge OUTSIDE needle sweep radius */}
       {generatorName && (
-        <div className="text-[10px] font-medium tracking-[0.16em] uppercase text-[#bdae93] mb-0.5 shrink-0">
+        <div className="gauge-label font-medium tracking-[0.16em] uppercase text-[#bdae93] mb-0.5 shrink-0">
           {generatorName}
         </div>
       )}

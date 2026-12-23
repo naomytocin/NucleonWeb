@@ -115,7 +115,7 @@ export default function AnalogGauge(props: AnalogGaugeProps): JSX.Element {
   return (
     <div className="w-full h-full flex flex-col items-center gap-1">
       {/* Gauge label — HTML text above the SVG dial */}
-      <div className="text-[10px] font-medium tracking-[0.14em] uppercase text-[#bdae93] mb-0.5 shrink-0">
+      <div className="gauge-label font-medium tracking-[0.14em] uppercase text-[#bdae93] mb-0.5 shrink-0">
         {label}
       </div>
 
@@ -234,7 +234,7 @@ export default function AnalogGauge(props: AnalogGaugeProps): JSX.Element {
       </svg>
 
       {/* Digital readout: tabular-nums, anchored BELOW pivot at y=148 (well clear of dial) */}
-      <div className="tabular-nums text-[13px] font-semibold text-[#fbf1c7] shrink-0 leading-none" data-testid="readout">
+      <div className="gauge-readout tabular-nums font-semibold text-[#fbf1c7] shrink-0 leading-none" data-testid="readout">
         {displayReadout}
       </div>
     </div>

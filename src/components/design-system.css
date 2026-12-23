@@ -519,9 +519,11 @@ html, body, #root {
 
 /* AZ-5 cover — physical cover over mushroom button */
 .az5-cover {
+  --az5-size: clamp(72px, 11.5vh, 116px);
   position: relative;
-  width: 6rem;
-  height: 6rem;
+  width: var(--az5-size);
+  height: var(--az5-size);
+  flex-shrink: 0;
   border-radius: 50%;
   background: radial-gradient(circle at 30% 30%, var(--gruvbox-bg2), var(--gruvbox-bg0-hard));
   border: 2px solid var(--gruvbox-bg3);
@@ -553,8 +555,8 @@ html, body, #root {
 }
 
 .az5-mushroom {
-  width: 4.5rem;
-  height: 4.5rem;
+  width: 75%;
+  height: 75%;
   border-radius: 50%;
   background: radial-gradient(circle at 35% 35%, #fca5a5, #991b1b);
   border: 3px solid #7f1d1d;
@@ -588,16 +590,17 @@ html, body, #root {
 
 /* ── Lever controls ── */
 .lever-control {
+  --lever-height: clamp(52px, 8.5vh, 96px);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 3px;
-  width: 40px;
+  gap: 4px;
+  width: clamp(40px, 4.4vh, 52px);
 }
 
 .lever-label {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
-  font-size: 8px;
+  font-size: clamp(8px, 1.05vh, 10px);
   text-align: center;
   color: var(--gruvbox-fg3);
   text-transform: uppercase;
@@ -606,9 +609,9 @@ html, body, #root {
 
 .lever-track {
   position: relative;
-  width: 16px;
-  height: 64px;
-  border-radius: 8px;
+  width: clamp(16px, 2vh, 20px);
+  height: var(--lever-height, 64px);
+  border-radius: 9999px;
   border: 1px solid var(--gruvbox-bg3);
   background: var(--gruvbox-bg0-hard);
   box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.6);
@@ -618,8 +621,8 @@ html, body, #root {
 .lever-handle {
   position: absolute;
   left: 50%;
-  width: 12px;
-  height: 12px;
+  width: clamp(12px, 1.7vh, 16px);
+  height: clamp(12px, 1.7vh, 16px);
   border-radius: 50%;
   border: 1px solid var(--gruvbox-fg4);
   background: var(--gruvbox-fg4);
@@ -629,9 +632,9 @@ html, body, #root {
 }
 
 .lever-bar-track {
-  width: 7px;
-  height: 64px;
-  border-radius: 3.5px;
+  width: clamp(7px, 0.9vh, 9px);
+  height: var(--lever-height, 64px);
+  border-radius: 9999px;
   border: 1px solid var(--gruvbox-bg3);
   background: var(--gruvbox-bg0-hard);
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.4);
@@ -683,7 +686,7 @@ html, body, #root {
   padding: 0.4rem 0.65rem;
   border-bottom: 1px solid color-mix(in srgb, var(--gruvbox-bg2) 70%, transparent);
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
-  font-size: 10px;
+  font-size: clamp(9px, 1.15vh, 11px);
   letter-spacing: 0.18em;
   text-transform: uppercase;
   color: var(--gruvbox-fg2);
@@ -707,7 +710,7 @@ html, body, #root {
 }
 
 .console-panel-sub {
-  font-size: 9px;
+  font-size: clamp(8px, 1vh, 10px);
   letter-spacing: 0.14em;
   color: var(--gruvbox-fg4);
   white-space: nowrap;
@@ -728,7 +731,7 @@ html, body, #root {
 .console-group-label {
   flex-shrink: 0;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
-  font-size: 8px;
+  font-size: clamp(8px, 1.05vh, 10px);
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--gruvbox-fg4);
@@ -748,7 +751,7 @@ html, body, #root {
 }
 
 .telemetry-chip-label {
-  font-size: 8px;
+  font-size: clamp(7px, 0.95vh, 9px);
   line-height: 1;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -756,7 +759,7 @@ html, body, #root {
 }
 
 .telemetry-chip-value {
-  font-size: 13px;
+  font-size: clamp(12px, 1.6vh, 16px);
   line-height: 1.1;
   font-weight: 600;
   color: var(--gruvbox-fg0);
@@ -791,13 +794,13 @@ html, body, #root {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  padding: 0.4rem 0.75rem;
+  padding: clamp(0.35rem, 1vh, 0.55rem) clamp(0.6rem, 1.6vh, 0.9rem);
   border: 1px solid transparent;
   border-radius: 0.3rem 0.3rem 0 0;
   background: transparent;
   color: var(--gruvbox-fg4);
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
-  font-size: 10px;
+  font-size: clamp(10px, 1.25vh, 12px);
   letter-spacing: 0.14em;
   cursor: pointer;
   transition: color 120ms ease, background-color 120ms ease;
@@ -842,11 +845,26 @@ html, body, #root {
 }
 
 .annunciator-rail [data-alarm] {
-  min-height: 26px;
+  min-height: clamp(26px, 3.4vh, 36px);
   padding: 0.2rem 0.3rem;
   border-radius: 0.2rem;
-  font-size: 8px;
+  font-size: clamp(8px, 1.05vh, 10px);
   letter-spacing: 0.06em;
+}
+
+/* Roomier state buttons inside the console (overrides the compact base size) */
+.console-shell [data-state] {
+  padding: clamp(0.35rem, 0.9vh, 0.5rem) clamp(0.6rem, 1.5vh, 0.85rem);
+  font-size: clamp(10px, 1.2vh, 12px);
+}
+
+/* Gauge typography scales with viewport height */
+.gauge-label {
+  font-size: clamp(9px, 1.15vh, 11px);
+}
+
+.gauge-readout {
+  font-size: clamp(12px, 1.6vh, 15px);
 }
 
 /* Console range sliders (fader look) */
