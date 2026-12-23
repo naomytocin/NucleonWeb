@@ -19,6 +19,7 @@ import { SCENARIO_PRESETS } from './components/EscModal';
 import { alm, flags, tg, type ControlInputs, type Telemetry } from '@/sim/state';
 import { THEMES, applyTheme, getSavedTheme, type ThemeId } from './lib/theme';
 import { applyCrt, getSavedCrt } from './lib/crt';
+import { TUTORIAL_STEPS, TUTORIAL_TOTAL } from './lib/tutorial';
 
 // ---------------------------------------------------------------------------
 // Constants & Types
@@ -30,89 +31,6 @@ const STATION_TABS: readonly { id: StationTab; label: string }[] = [
   { id: 'SIUR', label: 'SIUR' },
   { id: 'COOLANT', label: 'COOLANT' },
   { id: 'SIUT', label: 'SIUT' },
-];
-
-const TUTORIAL_TOTAL = 10;
-
-interface TutorialStep {
-  step: number;
-  instruction: string;
-  target: string;
-  tab: StationTab;
-  check: (t: Telemetry, c: ControlInputs, ackTick: number) => boolean;
-}
-
-const TUTORIAL_STEPS: TutorialStep[] = [
-  {
-    step: 1,
-    instruction: 'Review the live telemetry: thermal power, electrical output, reactivity, period, drum level and pressure.',
-    target: 'telemetry',
-    tab: 'SIUR',
-    check: () => false,
-  },
-  {
-    step: 2,
-    instruction: 'Scan the annunciator fascia. Unacknowledged alarms flash until you press ACK / SILENCE.',
-    target: 'annunciators',
-    tab: 'SIUR',
-    check: () => false,
-  },
-  {
-    step: 3,
-    instruction: 'Press the AZ-5 SCRAM button in SIUR to trip the reactor.',
-    target: 'az5',
-    tab: 'SIUR',
-    check: (t) => (t.flags & flags.AZ_ACTIVE) !== 0,
-  },
-  {
-    step: 4,
-    instruction: 'Press RESET AZ-5 in SIUR, then enable AR AUTO.',
-    target: 'ar-auto',
-    tab: 'SIUR',
-    check: (t) => (t.flags & flags.AZ_ACTIVE) === 0 && t.ar_auto === 1,
-  },
-  {
-    step: 5,
-    instruction: 'On COOLANT, start MCP 1–4 to establish core flow.',
-    target: 'mcp',
-    tab: 'COOLANT',
-    check: (_t, c) => c.mcp_run[0] && c.mcp_run[1] && c.mcp_run[2] && c.mcp_run[3],
-  },
-  {
-    step: 6,
-    instruction: 'On COOLANT, start FW 1 and FW 2 to feed the steam drums.',
-    target: 'fw',
-    tab: 'COOLANT',
-    check: (_t, c) => c.feed_pump_run[0] && c.feed_pump_run[1],
-  },
-  {
-    step: 7,
-    instruction: 'Enable BRU-K AUTO on COOLANT for automatic drum pressure control.',
-    target: 'bruk-auto',
-    tab: 'COOLANT',
-    check: (_t, c) => c.bruk_auto,
-  },
-  {
-    step: 8,
-    instruction: 'Open TSV 1 and TSV 2 on SIUT to admit steam to the turbines.',
-    target: 'tsv',
-    tab: 'SIUT',
-    check: (_t, c) => c.tsv_open[0] && c.tsv_open[1],
-  },
-  {
-    step: 9,
-    instruction: 'Press ACK / SILENCE in the top bar to acknowledge annunciators and silence the klaxon.',
-    target: 'ack-silence',
-    tab: 'SIUT',
-    check: (_t, _c, ackTick) => ackTick > 0,
-  },
-  {
-    step: 10,
-    instruction: 'Set GVP 1 or GVP 2 above 10% on SIUT to load the generator. You are at the controls.',
-    target: 'gvp',
-    tab: 'SIUT',
-    check: (_t, c) => (c.gvp[0] ?? 0) > 0.1 || (c.gvp[1] ?? 0) > 0.1,
-  },
 ];
 
 // Six analog gauges for the instruments panel
@@ -214,15 +132,17 @@ function RangeControl({
   onChange,
   accent,
   display,
+  tutorial,
 }: {
   label: string;
   value: number;
   onChange: (value: number) => void;
   accent?: string;
   display?: string;
+  tutorial?: string;
 }) {
   return (
-    <label className="flex flex-col gap-1 min-w-0">
+    <label className="flex flex-col gap-1 min-w-0" data-tutorial={tutorial}>
       <span className="flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--fg-muted)]">
         <span className="truncate">{label}</span>
         <span className="tabular-nums text-[var(--fg-strong)] shrink-0">{display ?? `${Math.round(value)}%`}</span>
@@ -289,6 +209,7 @@ function SpeedControls() {
           type="button"
           className={`seg-btn ${timeScale === opt.scale ? 'seg-btn--active' : ''}`}
           aria-pressed={timeScale === opt.scale}
+          data-tutorial={opt.scale >= 2 ? 'speed' : undefined}
           onClick={() => {
             setTimeScale(opt.scale);
             soundEngine.playClick();
@@ -303,7 +224,7 @@ function SpeedControls() {
 
 function AckSilenceButton({ onAck }: { onAck: () => void }) {
   return (
-    <button type="button" className="chip-btn" onClick={onAck} data-action="ack-silence" title="Acknowledge and silence alarms">
+    <button type="button" className="chip-btn" onClick={onAck} data-action="ack-silence" data-tutorial="ack-silence" title="Acknowledge and silence alarms">
       ACK / SILENCE
     </button>
   );
@@ -604,6 +525,7 @@ function LiveSIURPanel() {
           className={`az5-btn ${latched ? 'az5-btn--latched' : ''}`}
           data-testid="az5-mushroom"
           data-latched={latched ? 'true' : 'false'}
+          data-tutorial="az5"
           aria-label="AZ-5 SCRAM"
           onClick={handleAz5}
         >
@@ -617,7 +539,7 @@ function LiveSIURPanel() {
           {latched ? 'SCRAM LATCHED' : 'ARMED'}
         </span>
         {latched ? (
-          <button type="button" className="chip-btn chip-btn--danger" onClick={handleResetAz}>
+          <button type="button" className="chip-btn chip-btn--danger" onClick={handleResetAz} data-tutorial="az-reset">
             Reset AZ-5
           </button>
         ) : (
@@ -659,7 +581,7 @@ function LiveSIURPanel() {
       {/* Automatic regulator */}
       <div className="col-span-4 min-w-0 flex flex-col gap-2">
         <div className="section-label">Automatic regulator</div>
-        <StateButton label="AR AUTO" state={controls.ar_auto ? 'on' : 'off'} onClick={toggleArAuto} />
+        <StateButton label="AR AUTO" state={controls.ar_auto ? 'on' : 'off'} onClick={toggleArAuto} tutorial="ar-auto" />
         <RangeControl label="AR setpoint" value={controls.ar_setpoint_rel * 100} onChange={setArSetpoint} accent="var(--info)" />
         <div className="mt-auto rounded-[4px] border border-[var(--border)] bg-[var(--bg2)] px-2.5 py-2 flex flex-col gap-1.5">
           <Stat label="ORM" value={`${t.orm_rods.toFixed(0)} rods`} />
@@ -728,12 +650,12 @@ function LiveCoolantPanel() {
       {/* Auxiliary + BRU-K */}
       <div className="col-span-3 min-w-0 flex flex-col gap-1.5">
         <div className="section-label">Auxiliary</div>
-        <StateButton label="Condensate" state={controls.condensate_pumps ? 'on' : 'off'} onClick={toggleCondensate} />
-        <StateButton label="Circ water" state={controls.circulating_water ? 'on' : 'off'} onClick={toggleCirculating} />
+        <StateButton label="Condensate" state={controls.condensate_pumps ? 'on' : 'off'} onClick={toggleCondensate} tutorial="aux" />
+        <StateButton label="Circ water" state={controls.circulating_water ? 'on' : 'off'} onClick={toggleCirculating} tutorial="aux" />
         <StateButton label="Feed auto" state={controls.feed_valve_auto ? 'on' : 'off'} onClick={toggleFeedAuto} />
         <div className="mt-auto flex flex-col gap-1.5">
           <RangeControl label="BRU-K valve" value={controls.bruk_valve * 100} onChange={setBrukValve} accent="var(--warn)" />
-          <StateButton label="BRU-K auto" state={controls.bruk_auto ? 'on' : 'off'} onClick={toggleBrukAuto} />
+          <StateButton label="BRU-K auto" state={controls.bruk_auto ? 'on' : 'off'} onClick={toggleBrukAuto} tutorial="bruk-auto" />
         </div>
       </div>
 
@@ -747,6 +669,7 @@ function LiveCoolantPanel() {
               label={`MCP ${i + 1}`}
               state={controls.mcp_run[i] ? 'on' : 'off'}
               onClick={() => toggleMCP(i)}
+              tutorial={i < 4 ? 'mcp' : undefined}
             />
           ))}
         </div>
@@ -766,6 +689,7 @@ function LiveCoolantPanel() {
               label={`FW ${i + 1}`}
               state={controls.feed_pump_run[i] ? 'on' : 'off'}
               onClick={() => toggleFW(i)}
+              tutorial={i < 2 ? 'fw' : undefined}
             />
           ))}
         </div>
@@ -836,8 +760,8 @@ function LiveTurbinePanel() {
       <div className="col-span-4 min-w-0 flex flex-col gap-1.5">
         <div className="section-label">Turbine stop valves</div>
         <div className="grid grid-cols-2 gap-1.5">
-          <StateButton label="TSV 1" state={controls.tsv_open[0] ? 'on' : 'off'} onClick={() => toggleTsv(0)} />
-          <StateButton label="TSV 2" state={controls.tsv_open[1] ? 'on' : 'off'} onClick={() => toggleTsv(1)} />
+          <StateButton label="TSV 1" state={controls.tsv_open[0] ? 'on' : 'off'} onClick={() => toggleTsv(0)} tutorial="tsv" />
+          <StateButton label="TSV 2" state={controls.tsv_open[1] ? 'on' : 'off'} onClick={() => toggleTsv(1)} tutorial="tsv" />
         </div>
         <div className="section-label mt-1.5">Trip latch</div>
         <StateButton label="Turbine reset" state={tripped ? 'transitioning' : 'off'} onClick={handleTurbineReset} />
@@ -865,8 +789,8 @@ function LiveTurbinePanel() {
       {/* Governor valves */}
       <div className="col-span-4 min-w-0 flex flex-col gap-2">
         <div className="section-label">Governor valves</div>
-        <RangeControl label="GVP 1" value={controls.gvp[0] * 100} onChange={(v) => setGvp(0, v)} accent="var(--ok)" />
-        <RangeControl label="GVP 2" value={controls.gvp[1] * 100} onChange={(v) => setGvp(1, v)} accent="var(--ok)" />
+        <RangeControl label="GVP 1" value={controls.gvp[0] * 100} onChange={(v) => setGvp(0, v)} accent="var(--ok)" tutorial="gvp" />
+        <RangeControl label="GVP 2" value={controls.gvp[1] * 100} onChange={(v) => setGvp(1, v)} accent="var(--ok)" tutorial="gvp" />
         <div className="mt-auto flex flex-col gap-1 pt-1 border-t border-[var(--border)]">
           <Stat label="Steam flow" value={`${t.steam_out_kgs.toFixed(0)} kg/s`} />
           <Stat label="Vacuum" value={`${t.vacuum_pct.toFixed(0)}%`} />
@@ -931,63 +855,6 @@ function LiveSynchroPanel() {
         <Stat label="Condenser" value={`${t.vacuum_pct.toFixed(0)}% vac`} />
       </div>
     </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Guided tutorial
-// ---------------------------------------------------------------------------
-
-function LiveTutorialBar({
-  onSelectTab,
-  ackTick,
-}: {
-  onSelectTab: (tab: StationTab) => void;
-  ackTick: number;
-}) {
-  const { reactor, controls } = useSimulation();
-  const t = reactor.tele();
-  const [step, setStep] = useState(1);
-
-  const currentStep = TUTORIAL_STEPS[step - 1];
-
-  // Follow the active step with the station deck tab.
-  useEffect(() => {
-    onSelectTab(currentStep.tab);
-  }, [currentStep.tab, onSelectTab]);
-
-  // Auto-advance when the current step's condition becomes true. `ready` is a
-  // primitive boolean, so the timer is not reset by the 60 Hz telemetry renders.
-  const ready = step < TUTORIAL_TOTAL ? currentStep.check(t, controls, ackTick) : false;
-  useEffect(() => {
-    if (!ready) return;
-    soundEngine.playClick();
-    const id = window.setTimeout(() => setStep((s) => Math.min(s + 1, TUTORIAL_TOTAL)), 500);
-    return () => window.clearTimeout(id);
-  }, [ready, step]);
-
-  const handleNext = useCallback(() => {
-    setStep((s) => {
-      if (s >= TUTORIAL_TOTAL) return s;
-      soundEngine.playClick();
-      return s + 1;
-    });
-  }, []);
-
-  const handleSkip = useCallback(() => {
-    setStep(TUTORIAL_TOTAL);
-    soundEngine.playClick();
-  }, []);
-
-  return (
-    <TutorialBar
-      step={step}
-      total={TUTORIAL_TOTAL}
-      instruction={currentStep.instruction}
-      target={currentStep.target}
-      onNext={handleNext}
-      onSkip={handleSkip}
-    />
   );
 }
 
@@ -1250,10 +1117,74 @@ function Console({
   hud,
   onToggleHud,
 }: ConsoleProps) {
-  const { reactor } = useSimulation();
+  const { reactor, controls, timeScale } = useSimulation();
   const t = reactor.tele();
   const [activeTab, setActiveTab] = useState<StationTab>('SIUR');
   const [ackTick, setAckTick] = useState(0);
+  const [tutorialStep, setTutorialStep] = useState(1);
+  const [tutorialFinished, setTutorialFinished] = useState(false);
+  const [ackBase, setAckBase] = useState(0);
+  const [speedBase, setSpeedBase] = useState(timeScale);
+  const ackTickRef = useRef(ackTick);
+  ackTickRef.current = ackTick;
+  const speedRef = useRef(timeScale);
+  speedRef.current = timeScale;
+
+  const tutorial = TUTORIAL_STEPS[tutorialStep - 1];
+  const tutorialRunning = hud && !tutorialFinished;
+  const tutorialDone =
+    tutorialRunning && tutorial.check(t, controls, { ackTick, ackBase, timeScale, speedBase });
+
+  const goToTutorialStep = useCallback((next: number) => {
+    setAckBase(ackTickRef.current);
+    setSpeedBase(speedRef.current);
+    setTutorialStep(next);
+  }, []);
+
+  // Auto-advance when the learner performs the current step's action.
+  useEffect(() => {
+    if (!tutorialDone) return;
+    soundEngine.playClick();
+    const id = window.setTimeout(() => {
+      if (tutorialStep >= TUTORIAL_TOTAL) {
+        setTutorialFinished(true);
+      } else {
+        goToTutorialStep(tutorialStep + 1);
+      }
+    }, 650);
+    return () => window.clearTimeout(id);
+  }, [tutorialDone, tutorialStep, goToTutorialStep]);
+
+  // Follow the active step with the station deck tab while the tutorial is on.
+  useEffect(() => {
+    if (!tutorialRunning) return;
+    setActiveTab(TUTORIAL_STEPS[tutorialStep - 1].tab);
+  }, [tutorialRunning, tutorialStep]);
+
+  const handleTutorialNext = useCallback(() => {
+    if (tutorialFinished) return;
+    soundEngine.playClick();
+    if (tutorialStep >= TUTORIAL_TOTAL) {
+      setTutorialFinished(true);
+    } else {
+      goToTutorialStep(tutorialStep + 1);
+    }
+  }, [goToTutorialStep, tutorialFinished, tutorialStep]);
+
+  const handleTutorialSkipStep = useCallback(() => {
+    soundEngine.playClick();
+    if (tutorialStep >= TUTORIAL_TOTAL) {
+      setTutorialFinished(true);
+    } else {
+      goToTutorialStep(tutorialStep + 1);
+    }
+  }, [goToTutorialStep, tutorialStep]);
+
+  const handleTutorialRestart = useCallback(() => {
+    soundEngine.playClick();
+    setTutorialFinished(false);
+    goToTutorialStep(1);
+  }, [goToTutorialStep]);
 
   const handleAck = useCallback(() => {
     setAckTick((n) => n + 1);
@@ -1288,7 +1219,10 @@ function Console({
   }, [setEscOpen]);
 
   return (
-    <div className="h-screen w-screen overflow-hidden flex flex-col gap-2 p-2 bg-[var(--bg)] text-[var(--fg)] select-none min-h-0 min-w-0">
+    <div
+      className="h-screen w-screen overflow-hidden flex flex-col gap-2 p-2 bg-[var(--bg)] text-[var(--fg)] select-none min-h-0 min-w-0"
+      data-tutorial-active={tutorialRunning ? tutorial.selectors.join(' ') : undefined}
+    >
       {/* ============================ HEADER ============================ */}
       <header className="shrink-0 flex items-center gap-3 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] pl-3 pr-2 py-1.5 min-w-0">
         <div className="shrink-0 flex items-center gap-2.5">
@@ -1360,7 +1294,23 @@ function Console({
       </main>
 
       {/* ============================ FOOTER ============================ */}
-      {hud && <LiveTutorialBar onSelectTab={setActiveTab} ackTick={ackTick} />}
+      {hud && (
+        <TutorialBar
+          step={tutorialStep}
+          total={TUTORIAL_TOTAL}
+          instruction={tutorial.instruction}
+          hint={tutorial.hint}
+          target={tutorial.target}
+          done={tutorialDone}
+          finished={tutorialFinished}
+          tabLabel={!tutorialFinished && activeTab !== tutorial.tab ? tutorial.tab : undefined}
+          onGoToTab={() => handleTabChange(tutorial.tab)}
+          onNext={handleTutorialNext}
+          onSkipStep={handleTutorialSkipStep}
+          onRestart={handleTutorialRestart}
+          onClose={onToggleHud}
+        />
+      )}
 
       {/* CRT glass shader (scanlines, grain, dust, vignette) — non-interactive */}
       {crt > 0 && <CRTOverlay intensity={crt} themeKey={theme} />}

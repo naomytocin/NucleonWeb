@@ -12,6 +12,8 @@ export interface StateButtonProps {
   disabled?: boolean;
   /** Extra classes for layout (for example `w-auto` in the header). */
   className?: string;
+  /** Optional guided-tutorial spotlight key (see [data-tutorial] rules in index.css). */
+  tutorial?: string;
 }
 
 interface ComputedState {
@@ -51,6 +53,7 @@ export function StateButton({
   onClick,
   disabled = false,
   className,
+  tutorial,
 }: StateButtonProps) {
   const { dataState, isLightSource } = computeState({
     label,
@@ -67,6 +70,7 @@ export function StateButton({
       disabled={disabled}
       data-state={dataState}
       data-light-source={isLightSource ? 'true' : undefined}
+      data-tutorial={tutorial}
     >
       <span className="truncate">{label}</span>
       <span

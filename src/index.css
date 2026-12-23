@@ -13,13 +13,13 @@
 :root,
 [data-theme='flexoki-dark'] {
   color-scheme: dark;
-  --bg: #050505;
-  --bg2: #0d0d0c;
-  --surface: #111110;
-  --surface2: #1b1a19;
-  --well: #080808;
-  --border: #2b2a28;
-  --border-strong: #4c4b47;
+  --bg: #000000;
+  --bg2: #040404;
+  --surface: #070707;
+  --surface2: #10100f;
+  --well: #000000;
+  --border: #1f1e1d;
+  --border-strong: #3a3936;
   --muted: #6f6e69;
   --dim: #575653;
   --fg-muted: #b7b5ac;
@@ -44,7 +44,7 @@
   --info-soft: #16212c;
   --info-line: #2c5074;
 
-  --core-idle: #242322;
+  --core-idle: #1d1c1b;
   --core-warm: #c8961c;
   --core-hot: #d14d41;
   --steam: #4385be;
@@ -1096,6 +1096,41 @@
 
 @media (prefers-reduced-motion: reduce) {
   .crt-noise {
+    animation: none;
+  }
+}
+
+/* ---- Guided tutorial spotlight ---- */
+[data-tutorial-active~='speed'] [data-tutorial~='speed'],
+[data-tutorial-active~='ack-silence'] [data-tutorial~='ack-silence'],
+[data-tutorial-active~='az5'] [data-tutorial~='az5'],
+[data-tutorial-active~='az-reset'] [data-tutorial~='az-reset'],
+[data-tutorial-active~='ar-auto'] [data-tutorial~='ar-auto'],
+[data-tutorial-active~='mcp'] [data-tutorial~='mcp'],
+[data-tutorial-active~='fw'] [data-tutorial~='fw'],
+[data-tutorial-active~='bruk-auto'] [data-tutorial~='bruk-auto'],
+[data-tutorial-active~='aux'] [data-tutorial~='aux'],
+[data-tutorial-active~='tsv'] [data-tutorial~='tsv'],
+[data-tutorial-active~='gvp'] [data-tutorial~='gvp'] {
+  position: relative;
+  z-index: 1;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  animation: tutorial-spot 1.5s ease-in-out infinite;
+}
+
+@keyframes tutorial-spot {
+  0%,
+  100% {
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent), 0 0 12px -2px color-mix(in srgb, var(--accent) 55%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 8%, transparent), 0 0 22px 0 color-mix(in srgb, var(--accent) 78%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-tutorial-active] [data-tutorial] {
     animation: none;
   }
 }
