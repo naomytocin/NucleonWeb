@@ -2,10 +2,12 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
 import { applyTheme, getSavedTheme } from './lib/theme';
+import { applyCrt, getSavedCrt } from './lib/crt';
 import './index.css';
 
-// Apply the saved theme before the first paint to avoid a flash of the wrong palette.
+// Apply the saved theme and CRT level before the first paint to avoid a flash.
 applyTheme(getSavedTheme());
+applyCrt(getSavedCrt());
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

@@ -6,6 +6,7 @@ import {
   AnalogGauge,
   AnnunciatorBank,
   AtmosphericOverlay,
+  CRTOverlay,
   RBMKCore,
   Synchroscope,
   TutorialBar,
@@ -17,6 +18,7 @@ import { soundEngine, SOUND_TYPES, DEFAULT_SOUND_VOLUMES, type SoundType } from 
 import { SCENARIO_PRESETS } from './components/EscModal';
 import { alm, flags, tg, type ControlInputs, type Telemetry } from '@/sim/state';
 import { THEMES, applyTheme, getSavedTheme, type ThemeId } from './lib/theme';
+import { CRT_OPTIONS, applyCrt, getSavedCrt, type CrtLevel } from './lib/crt';
 
 // ---------------------------------------------------------------------------
 // Constants & Types
@@ -1000,9 +1002,11 @@ interface EscMenuProps {
   onThemeChange: (theme: ThemeId) => void;
   particles: boolean;
   onParticlesChange: (value: boolean) => void;
+  crt: CrtLevel;
+  onCrtChange: (level: CrtLevel) => void;
 }
 
-function LiveEscModal({ isOpen, onClose, theme, onThemeChange, particles, onParticlesChange }: EscMenuProps) {
+function LiveEscModal({ isOpen, onClose, theme, onThemeChange, particles, onParticlesChange, crt, onCrtChange }: EscMenuProps) {
   const { setScenario, setTimeScale, timeScale, scenario } = useSimulation();
   const [selectedScenario, setSelectedScenario] = useState<string | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
@@ -1149,7 +1153,7 @@ function LiveEscModal({ isOpen, onClose, theme, onThemeChange, particles, onPart
           {/* Display settings */}
           <section aria-label="Display settings">
             <h3 className="section-label mb-2">Display</h3>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <div className="flex items-center justify-between gap-2 rounded-[4px] border border-[var(--border)] bg-[var(--bg2)] px-3 py-2">
                 <span className="font-mono text-[11px] text-[var(--fg)]">Fullscreen</span>
                 <StateButton
@@ -1170,6 +1174,28 @@ function LiveEscModal({ isOpen, onClose, theme, onThemeChange, particles, onPart
                   }}
                   className="w-auto"
                 />
+              </div>
+              <div className="flex items-center justify-between gap-2 rounded-[4px] border border-[var(--border)] bg-[var(--bg2)] px-3 py-2">
+                <span className="font-mono text-[11px] text-[var(--fg)]">CRT effect</span>
+                <div className="seg" role="group" aria-label="CRT effect">
+                  {CRT_OPTIONS.map((option) => {
+                    const active = crt === option.id;
+                    return (
+                      <button
+                        key={option.id}
+                        type="button"
+                        className={`seg-btn px-1.5 ${active ? 'seg-btn--active' : ''}`}
+                        aria-pressed={active}
+                        onClick={() => {
+                          onCrtChange(option.id);
+                          soundEngine.playClick();
+                        }}
+                      >
+                        {option.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
           </section>
@@ -1220,6 +1246,8 @@ interface ConsoleProps {
   setEscOpen: Dispatch<SetStateAction<boolean>>;
   particles: boolean;
   onParticlesChange: (value: boolean) => void;
+  crt: CrtLevel;
+  onCrtChange: (level: CrtLevel) => void;
   hud: boolean;
   onToggleHud: () => void;
 }
@@ -1231,6 +1259,8 @@ function Console({
   setEscOpen,
   particles,
   onParticlesChange,
+  crt,
+  onCrtChange,
   hud,
   onToggleHud,
 }: ConsoleProps) {
@@ -1346,6 +1376,9 @@ function Console({
       {/* ============================ FOOTER ============================ */}
       {hud && <LiveTutorialBar onSelectTab={setActiveTab} ackTick={ackTick} />}
 
+      {/* CRT glass shader (scanlines, grain, dust, vignette) — non-interactive */}
+      {crt !== 'off' && <CRTOverlay level={crt} themeKey={theme} />}
+
       {/* Atmospheric dust overlay — non-interactive */}
       {particles && <AtmosphericOverlay />}
 
@@ -1357,6 +1390,8 @@ function Console({
         onThemeChange={onThemeChange}
         particles={particles}
         onParticlesChange={onParticlesChange}
+        crt={crt}
+        onCrtChange={onCrtChange}
       />
     </div>
   );
@@ -1370,11 +1405,16 @@ export default function App() {
   const [escOpen, setEscOpen] = useState(false);
   const [theme, setTheme] = useState<ThemeId>(() => getSavedTheme());
   const [particles, setParticles] = useState(true);
+  const [crt, setCrt] = useState<CrtLevel>(() => getSavedCrt());
   const [hud, setHud] = useState(true);
 
   useEffect(() => {
     applyTheme(theme);
   }, [theme]);
+
+  useEffect(() => {
+    applyCrt(crt);
+  }, [crt]);
 
   return (
     <SimulationProvider>
@@ -1386,6 +1426,8 @@ export default function App() {
           setEscOpen={setEscOpen}
           particles={particles}
           onParticlesChange={setParticles}
+          crt={crt}
+          onCrtChange={setCrt}
           hud={hud}
           onToggleHud={() => setHud((v) => !v)}
         />

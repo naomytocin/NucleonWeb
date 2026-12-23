@@ -4,6 +4,8 @@ export type { AnalogGaugeProps } from './AnalogGauge';
 export { default as AnnunciatorBank } from './AnnunciatorBank';
 export type { AnnunciatorBankProps } from './AnnunciatorBank';
 export { default as AtmosphericOverlay } from './AtmosphericOverlay';
+export { default as CRTOverlay } from './CRTOverlay';
+export type { CRTOverlayProps } from './CRTOverlay';
 export { default as RBMKCore } from './RBMKCore';
 export type { RBMKCoreProps } from './RBMKCore';
 export { default as Synchroscope } from './Synchroscope';

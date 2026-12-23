@@ -54,6 +54,11 @@
   --rod-usp: #8b7ec8;
   --rod-az: #d14d41;
 
+  --crt-glow-blur: 7px;
+  --crt-glow-1: 52%;
+  --crt-glow-a: 32%;
+  --crt-glow-far: 9%;
+
   --shadow-lg: 0 22px 60px rgba(0, 0, 0, 0.55);
 }
 
@@ -99,6 +104,11 @@
   --rod-ar: #24837b;
   --rod-usp: #5e409d;
   --rod-az: #af3029;
+
+  --crt-glow-blur: 4px;
+  --crt-glow-1: 32%;
+  --crt-glow-a: 10%;
+  --crt-glow-far: 0%;
 
   --shadow-lg: 0 22px 50px rgba(64, 62, 60, 0.2);
 }
@@ -146,6 +156,11 @@
   --rod-usp: #d3869b;
   --rod-az: #fb4934;
 
+  --crt-glow-blur: 7px;
+  --crt-glow-1: 52%;
+  --crt-glow-a: 32%;
+  --crt-glow-far: 9%;
+
   --shadow-lg: 0 22px 60px rgba(0, 0, 0, 0.55);
 }
 
@@ -191,6 +206,11 @@
   --rod-ar: #427b58;
   --rod-usp: #8f3f71;
   --rod-az: #cc241d;
+
+  --crt-glow-blur: 4px;
+  --crt-glow-1: 32%;
+  --crt-glow-a: 10%;
+  --crt-glow-far: 0%;
 
   --shadow-lg: 0 22px 50px rgba(60, 56, 54, 0.2);
 }
@@ -928,6 +948,177 @@
   .synchro-hub {
     fill: var(--fg);
     stroke: var(--surface);
+  }
+
+  /* ---- CRT glass overlay ---- */
+  .crt-root {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    pointer-events: none;
+    overflow: hidden;
+    --crt-scan-a: 0.16;
+    --crt-vig: 0.36;
+    --crt-corner: 0.82;
+    --crt-corner-r: 52px;
+  }
+
+  .crt-root--soft {
+    --crt-scan-a: 0.1;
+    --crt-vig: 0.24;
+    --crt-corner: 0.6;
+    --crt-corner-r: 42px;
+  }
+
+  .crt-root--full {
+    --crt-scan-a: 0.16;
+    --crt-vig: 0.36;
+    --crt-corner: 0.82;
+    --crt-corner-r: 52px;
+  }
+
+  .crt-canvas {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .crt-noise {
+    position: absolute;
+    inset: -8px;
+    opacity: 0.055;
+    mix-blend-mode: screen;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+    background-size: 180px 180px;
+    animation: crt-noise-jitter 0.36s steps(2, end) infinite;
+  }
+
+  .crt-scan {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      linear-gradient(
+        118deg,
+        rgba(255, 255, 255, 0.045) 0%,
+        rgba(255, 255, 255, 0.012) 16%,
+        rgba(255, 255, 255, 0) 32%
+      ),
+      radial-gradient(circle at 0 0, rgba(0, 0, 0, var(--crt-corner)) 0px, rgba(0, 0, 0, var(--crt-corner)) 6px, rgba(0, 0, 0, 0) var(--crt-corner-r)),
+      radial-gradient(circle at 100% 0, rgba(0, 0, 0, var(--crt-corner)) 0px, rgba(0, 0, 0, var(--crt-corner)) 6px, rgba(0, 0, 0, 0) var(--crt-corner-r)),
+      radial-gradient(circle at 0 100%, rgba(0, 0, 0, var(--crt-corner)) 0px, rgba(0, 0, 0, var(--crt-corner)) 6px, rgba(0, 0, 0, 0) var(--crt-corner-r)),
+      radial-gradient(circle at 100% 100%, rgba(0, 0, 0, var(--crt-corner)) 0px, rgba(0, 0, 0, var(--crt-corner)) 6px, rgba(0, 0, 0, 0) var(--crt-corner-r)),
+      repeating-linear-gradient(
+        to bottom,
+        rgba(0, 0, 0, var(--crt-scan-a)) 0px,
+        rgba(0, 0, 0, var(--crt-scan-a)) 1px,
+        rgba(0, 0, 0, 0) 1px,
+        rgba(0, 0, 0, 0) 3px
+      ),
+      repeating-linear-gradient(
+        90deg,
+        rgba(255, 100, 60, 0.02) 0px,
+        rgba(255, 100, 60, 0.02) 1px,
+        rgba(110, 255, 130, 0.02) 1px,
+        rgba(110, 255, 130, 0.02) 2px,
+        rgba(100, 140, 255, 0.02) 2px,
+        rgba(100, 140, 255, 0.02) 3px
+      ),
+      radial-gradient(
+        ellipse at 50% 50%,
+        rgba(0, 0, 0, 0) 42%,
+        rgba(0, 0, 0, calc(var(--crt-vig) * 0.5)) 76%,
+        rgba(0, 0, 0, var(--crt-vig)) 100%
+      );
+  }
+}
+
+/* ---- CRT phosphor glow (driven by data-crt on <html>) ---- */
+[data-crt='soft'] body {
+  text-shadow:
+    0 0 1px color-mix(in srgb, currentColor var(--crt-glow-1, 45%), transparent),
+    0 0 var(--crt-glow-blur, 6px) color-mix(in srgb, currentColor calc(var(--crt-glow-a, 28%) * 0.65), transparent);
+}
+
+[data-crt='full'] body {
+  text-shadow:
+    0 0 1px color-mix(in srgb, currentColor var(--crt-glow-1, 52%), transparent),
+    0 0 var(--crt-glow-blur, 7px) color-mix(in srgb, currentColor var(--crt-glow-a, 32%), transparent),
+    0 0 calc(var(--crt-glow-blur, 7px) * 2.6) color-mix(in srgb, currentColor var(--crt-glow-far, 9%), transparent);
+}
+
+[data-crt='soft'] .gauge-needle,
+[data-crt='soft'] .synchro-needle {
+  filter: drop-shadow(0 0 1.5px color-mix(in srgb, currentColor 40%, transparent));
+}
+
+[data-crt='full'] .gauge-needle,
+[data-crt='full'] .synchro-needle {
+  filter: drop-shadow(0 0 2px color-mix(in srgb, currentColor 65%, transparent))
+    drop-shadow(0 0 6px color-mix(in srgb, currentColor 28%, transparent));
+}
+
+[data-crt='soft'] .gauge-needle--danger,
+[data-crt='full'] .gauge-needle--danger,
+[data-crt='full'] .synchro-zone-red,
+[data-crt='full'] .gauge-danger {
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--danger) 60%, transparent));
+}
+
+[data-crt='soft'] .synchro-needle--sync {
+  filter: drop-shadow(0 0 2px color-mix(in srgb, var(--ok) 50%, transparent));
+}
+
+[data-crt='full'] .synchro-needle--sync {
+  filter: drop-shadow(0 0 2px color-mix(in srgb, var(--ok) 70%, transparent))
+    drop-shadow(0 0 6px color-mix(in srgb, var(--ok) 30%, transparent));
+}
+
+[data-crt='soft'] .az5-btn {
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.22), 0 0 12px -6px var(--danger);
+}
+
+[data-crt='full'] .az5-btn {
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.22), 0 0 20px -5px var(--danger), 0 0 40px -12px var(--danger);
+}
+
+[data-crt='soft'] .tile[data-active='true'] {
+  box-shadow: 0 0 8px -4px currentColor;
+}
+
+[data-crt='full'] .tile[data-active='true'] {
+  box-shadow: 0 0 10px -2px currentColor;
+}
+
+[data-crt='full'] .state-btn--on {
+  box-shadow: 0 0 10px -5px var(--ok);
+}
+
+[data-crt='full'] .state-btn--transitioning {
+  box-shadow: 0 0 10px -5px var(--warn);
+}
+
+[data-crt='full'] .chip-btn--accent {
+  box-shadow: 0 0 10px -5px var(--accent);
+}
+
+@keyframes crt-noise-jitter {
+  0% {
+    transform: translate(0, 0);
+  }
+  50% {
+    transform: translate(-3px, 2px);
+  }
+  100% {
+    transform: translate(2px, -2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .crt-noise {
+    animation: none;
   }
 }
 
