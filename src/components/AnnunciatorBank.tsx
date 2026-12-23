@@ -104,7 +104,7 @@ const TILE_BASE_CLASSES = [
 
 /** Inactive backlit tile: dim neutral, recessed. */
 const TILE_OFF_CLASSES =
-  'border-[#504945] bg-[#3c3836]/40 text-[#7c6f64] opacity-70';
+  'border-[#665c54] bg-[#3c3836]/60 text-[#a89984] opacity-90';
 
 const TILE_OFF_STYLE: CSSProperties = {
   boxShadow: 'inset 0 0 6px rgba(0, 0, 0, 0.6)',

@@ -75,7 +75,7 @@ export default function App() {
       <ErrorBoundary>
         <div data-theme={theme} className="console-shell h-screen w-screen overflow-hidden flex flex-col gap-1.5 p-1.5 text-[#fbf1c7] select-none min-h-0 min-w-0">
           {/* Command bar */}
-          <header className="shrink-0 flex items-stretch justify-between gap-2 px-2 py-1.5 rounded-lg border border-[#504945] bg-[#3c3836] shadow-[inset_0_1px_0_rgba(251,241,199,0.06)] min-w-0">
+          <header className="console-header shrink-0 flex items-stretch justify-between gap-2 px-2 py-1.5 rounded-lg border border-[#504945] bg-[#3c3836] shadow-[inset_0_1px_0_rgba(251,241,199,0.06)] min-w-0">
             <div className="flex items-center gap-2 min-w-0 shrink-0">
               <div className="w-7 h-7 rounded-md border border-[#fabd2f]/50 bg-[#1d2021] grid place-items-center text-[#fabd2f] text-[12px] leading-none shadow-[0_0_12px_rgba(250,189,47,0.25)]">◉</div>
               <div className="leading-none">
@@ -104,6 +104,7 @@ export default function App() {
                 <div className="core-frame">
                   <LiveRBMKCore />
                 </div>
+                <LiveRodSummary />
                 <div className="shrink-0 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 px-1 py-1.5 rounded-md border border-[#504945]/60 bg-[#1d2021]/50 text-[9px] font-mono text-[#a89984]">
                   <span className="inline-flex items-center gap-1"><span className="core-legend-dot bg-[#d79921]" />RR</span>
                   <span className="inline-flex items-center gap-1"><span className="core-legend-dot bg-[#458588]" />AR</span>
@@ -233,11 +234,7 @@ function ESCButton({ onClick }: { onClick: () => void }) {
 }
 
 function AckSilencePill({ onAck, onSilence }: { onAck: () => void; onSilence: () => void }) {
-  return (
-    <button type="button" className="inline-flex items-center justify-center gap-0.5 rounded border border-[#504945] bg-[#3c3836] px-1.5 py-0.5 font-mono text-[9px] text-[#d5c4a1] transition-colors hover:border-[#fabd2f] hover:text-[#fbf1c7] focus:outline-none focus:ring-0" onClick={() => { onAck(); onSilence(); }}>
-      <span>ACK/SIL</span>
-    </button>
-  );
+  return <StateButton label="ACK/SIL" state="off" onClick={() => { onAck(); onSilence(); }} />;
 }
 
 function LiveAnnunciatorBank() {
@@ -293,6 +290,35 @@ function LiveAnalogGauges() {
           {g}
         </div>
       ))}
+    </div>
+  );
+}
+
+function LiveRodSummary() {
+  const { reactor } = useSimulation();
+  const t = reactor.tele();
+  const rods = [
+    { label: 'RR', value: t.rod_rr, color: '#d79921' },
+    { label: 'AR', value: t.rod_ar, color: '#458588' },
+    { label: 'USP', value: t.rod_usp, color: '#8f3f71' },
+    { label: 'AZ', value: t.rod_az, color: '#cc241d' },
+  ];
+  return (
+    <div className="shrink-0 grid grid-cols-2 gap-1.5" aria-label="Rod insertion">
+      {rods.map((rod) => {
+        const pct = Math.round(Math.min(1, Math.max(0, rod.value)) * 100);
+        return (
+          <div key={rod.label} className="rod-summary-cell">
+            <div className="rod-summary-row">
+              <span className="rod-summary-label">{rod.label}</span>
+              <span className="rod-summary-value">{pct}%</span>
+            </div>
+            <div className="rod-summary-track">
+              <div className="rod-summary-fill" style={{ width: `${pct}%`, background: rod.color }} />
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -397,7 +423,7 @@ function LiveSIURPanel() {
         </div>
         <div className="col-span-5 console-group">
           <span className="console-group-label">Rod Levers</span>
-          <div className="flex-1 min-h-0 flex items-end justify-around gap-3">
+          <div className="flex-1 min-h-0 flex items-center justify-around gap-3">
             <Lever label="RR" data-tutorial-target="rod-lever-rr" state={rodStates[0] === RodCommand.Insert ? 'transitioning' : rodStates[0] === RodCommand.Withdraw ? 'on' : 'off'} value={t.rod_rr} onToggle={() => handleRodGroup(0, rodStates[0] === RodCommand.Insert ? RodCommand.Stop : RodCommand.Insert)} />
             <Lever label="AR" data-tutorial-target="rod-lever-ar" state={rodStates[1] === RodCommand.Insert ? 'transitioning' : rodStates[1] === RodCommand.Withdraw ? 'on' : 'off'} value={t.rod_ar} onToggle={() => handleRodGroup(1, rodStates[1] === RodCommand.Insert ? RodCommand.Stop : RodCommand.Insert)} />
             <Lever label="USP" data-tutorial-target="rod-lever-usp" state={rodStates[3] === RodCommand.Insert ? 'transitioning' : rodStates[3] === RodCommand.Withdraw ? 'on' : 'off'} value={t.rod_usp} onToggle={() => handleRodGroup(3, rodStates[3] === RodCommand.Insert ? RodCommand.Stop : RodCommand.Insert)} />
@@ -408,7 +434,7 @@ function LiveSIURPanel() {
         </div>
         <div className="col-span-4 console-group">
           <span className="console-group-label">AR Setpoint</span>
-          <div className="flex-1 min-h-0 flex items-end justify-center gap-3">
+          <div className="flex-1 min-h-0 flex items-center justify-center gap-3">
             <Lever label="AR %" state={controls.ar_auto ? 'on' : 'off'} value={controls.ar_setpoint_rel} onToggle={handleArAuto} />
             <div className="flex-1 min-w-0 flex flex-col gap-1.5 pb-1">
               <div className="flex items-baseline justify-between font-mono">
@@ -461,7 +487,7 @@ function LiveCoolantFeedwaterPanel() {
         </div>
         <div className="col-span-3 console-group">
           <span className="console-group-label">BRU-K Valve</span>
-          <div className="flex-1 min-h-0 flex items-end justify-center gap-3">
+          <div className="flex-1 min-h-0 flex items-center justify-center gap-3">
             <Lever label="BRU-K %" data-tutorial-target="bruk-lever" state={controls.bruk_auto ? 'on' : 'off'} value={controls.bruk_valve} onToggle={toggleBrukAuto} />
             <div className="flex-1 min-w-0 flex flex-col gap-1.5 pb-1">
               <div className="flex items-baseline justify-between font-mono">

@@ -590,12 +590,17 @@ html, body, #root {
 
 /* ── Lever controls ── */
 .lever-control {
-  --lever-height: clamp(52px, 8.5vh, 96px);
+  --lever-height: clamp(56px, 9vh, 96px);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
-  width: clamp(40px, 4.4vh, 52px);
+  gap: 5px;
+}
+
+.lever-body {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
 }
 
 .lever-label {
@@ -609,7 +614,7 @@ html, body, #root {
 
 .lever-track {
   position: relative;
-  width: clamp(16px, 2vh, 20px);
+  width: clamp(14px, 1.8vh, 18px);
   height: var(--lever-height, 64px);
   border-radius: 9999px;
   border: 1px solid var(--gruvbox-bg3);
@@ -618,27 +623,41 @@ html, body, #root {
   cursor: pointer;
 }
 
+.lever-track:hover {
+  border-color: var(--gruvbox-fg4);
+}
+
+.lever-track:focus-visible {
+  outline: 2px solid var(--gruvbox-yellow);
+  outline-offset: 2px;
+}
+
 .lever-handle {
   position: absolute;
   left: 50%;
-  width: clamp(12px, 1.7vh, 16px);
-  height: clamp(12px, 1.7vh, 16px);
-  border-radius: 50%;
+  width: clamp(22px, 2.8vh, 28px);
+  height: clamp(10px, 1.3vh, 13px);
+  border-radius: 9999px;
   border: 1px solid var(--gruvbox-fg4);
   background: var(--gruvbox-fg4);
-  transform: translate(-50%, 50%);
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.4);
-  transition: transform 0.2s ease-out, background 0.2s ease, border-color 0.2s ease;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+  transition: top 0.2s ease-out, background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.lever-track:hover .lever-handle {
+  box-shadow: 0 0 10px color-mix(in srgb, var(--gruvbox-fg0) 45%, transparent), 0 2px 6px rgba(0, 0, 0, 0.5);
 }
 
 .lever-bar-track {
+  display: flex;
+  align-items: flex-end;
   width: clamp(7px, 0.9vh, 9px);
   height: var(--lever-height, 64px);
   border-radius: 9999px;
   border: 1px solid var(--gruvbox-bg3);
   background: var(--gruvbox-bg0-hard);
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.4);
-  margin-top: 3px;
   overflow: hidden;
 }
 
@@ -854,8 +873,31 @@ html, body, #root {
 
 /* Roomier state buttons inside the console (overrides the compact base size) */
 .console-shell [data-state] {
-  padding: clamp(0.35rem, 0.9vh, 0.5rem) clamp(0.6rem, 1.5vh, 0.85rem);
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: clamp(28px, 3.6vh, 34px);
+  padding: clamp(0.3rem, 0.8vh, 0.45rem) clamp(0.55rem, 1.3vh, 0.75rem);
   font-size: clamp(10px, 1.2vh, 12px);
+  letter-spacing: 0.04em;
+}
+
+.console-shell [data-state]:hover {
+  border-color: var(--gruvbox-fg4);
+}
+
+.console-shell [data-state][data-state='on']:hover {
+  border-color: var(--gruvbox-green);
+}
+
+.console-group [data-state],
+.station-body [data-state] {
+  width: 100%;
+}
+
+.console-header [data-state] {
+  min-height: 0;
 }
 
 /* Gauge typography scales with viewport height */
@@ -872,43 +914,63 @@ html, body, #root {
   -webkit-appearance: none;
   appearance: none;
   width: 100%;
-  height: 16px;
+  height: 22px;
+  margin: 0;
   background: transparent;
   cursor: pointer;
 }
 
 .console-range::-webkit-slider-runnable-track {
-  height: 4px;
-  border-radius: 2px;
-  background: var(--gruvbox-bg0-hard);
-  border: 1px solid var(--gruvbox-bg2);
+  height: 6px;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, var(--gruvbox-bg2), var(--gruvbox-bg1));
+  border: 1px solid var(--gruvbox-bg3);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.6);
 }
 
 .console-range::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
   margin-top: -5px;
-  width: 12px;
-  height: 12px;
-  border-radius: 2px;
-  background: var(--gruvbox-yellow);
-  border: 1px solid var(--gruvbox-bg0-hard);
-  box-shadow: 0 0 8px color-mix(in srgb, var(--gruvbox-yellow) 55%, transparent);
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, var(--gruvbox-fg1), var(--gruvbox-fg4));
+  border: 2px solid var(--gruvbox-bg0-hard);
+  box-shadow: 0 0 0 1px var(--gruvbox-bg3), 0 2px 4px rgba(0, 0, 0, 0.5);
+  transition: box-shadow 0.12s ease, transform 0.12s ease;
+}
+
+.console-range:hover::-webkit-slider-thumb {
+  box-shadow: 0 0 0 1px var(--gruvbox-yellow), 0 0 10px color-mix(in srgb, var(--gruvbox-yellow) 55%, transparent);
+}
+
+.console-range:active::-webkit-slider-thumb {
+  transform: scale(1.08);
+}
+
+.console-range:focus-visible {
+  outline: none;
+}
+
+.console-range:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 2px var(--gruvbox-yellow), 0 0 10px color-mix(in srgb, var(--gruvbox-yellow) 55%, transparent);
 }
 
 .console-range::-moz-range-track {
-  height: 4px;
-  border-radius: 2px;
-  background: var(--gruvbox-bg0-hard);
-  border: 1px solid var(--gruvbox-bg2);
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--gruvbox-bg1);
+  border: 1px solid var(--gruvbox-bg3);
 }
 
 .console-range::-moz-range-thumb {
-  width: 12px;
-  height: 12px;
-  border-radius: 2px;
-  background: var(--gruvbox-yellow);
-  border: 1px solid var(--gruvbox-bg0-hard);
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--gruvbox-fg2);
+  border: 2px solid var(--gruvbox-bg0-hard);
+  box-shadow: 0 0 0 1px var(--gruvbox-bg3);
 }
 
 /* Core mimic frame */
@@ -931,6 +993,51 @@ html, body, #root {
   height: 8px;
   border-radius: 2px;
   flex-shrink: 0;
+}
+
+.rod-summary-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0.4rem 0.5rem;
+  border-radius: 0.375rem;
+  border: 1px solid color-mix(in srgb, var(--gruvbox-bg2) 60%, transparent);
+  background: color-mix(in srgb, var(--gruvbox-bg0-hard) 55%, transparent);
+}
+
+.rod-summary-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+}
+
+.rod-summary-label {
+  font-size: clamp(8px, 1.05vh, 10px);
+  letter-spacing: 0.14em;
+  color: var(--gruvbox-fg4);
+}
+
+.rod-summary-value {
+  font-size: clamp(11px, 1.4vh, 14px);
+  font-weight: 600;
+  color: var(--gruvbox-fg0);
+  font-variant-numeric: tabular-nums;
+}
+
+.rod-summary-track {
+  height: 6px;
+  border-radius: 9999px;
+  border: 1px solid var(--gruvbox-bg3);
+  background: var(--gruvbox-bg0-hard);
+  overflow: hidden;
+}
+
+.rod-summary-fill {
+  height: 100%;
+  border-radius: 9999px;
+  transition: width 0.2s ease;
 }
 
 /* Panel content card (used by live station panels) */

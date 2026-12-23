@@ -25,20 +25,20 @@ export interface StateButtonProps {
 }
 
 const BASE =
-  'font-mono rounded px-2.5 py-1 text-[10px] transition-all duration-100 focus:outline-none focus:ring-0 cursor-pointer select-none';
+  'font-mono rounded px-2.5 py-1 text-[10px] transition-all duration-100 focus:outline-none focus:ring-0 cursor-pointer select-none inline-flex items-center justify-between gap-2 border min-h-[30px] leading-none whitespace-nowrap';
 const OFF =
-  'bg-bg2/40 text-fg4 shadow-[inset_0_1px_0_rgba(251,241,199,0.08)]';
+  'bg-bg2/40 text-fg4 border-[#504945] hover:border-[#7c6f64] hover:text-fg0 shadow-[inset_0_1px_0_rgba(251,241,199,0.08)]';
 const TRANSITIONING =
-  'bg-yellow/20 text-fg0 shadow-[0_0_10px_rgba(250,189,47,0.4)] amber-step-blink';
+  'bg-yellow/20 text-fg0 border-[#fabd2f] shadow-[0_0_10px_rgba(250,189,47,0.4)] amber-step-blink';
 const ON =
-  'bg-green/20 text-fg0 shadow-[0_0_8px_rgba(184,187,38,0.3)]';
+  'bg-green/20 text-fg0 border-[#b8bb26]/70 shadow-[0_0_8px_rgba(184,187,38,0.3)]';
 const EMERGENCY =
-  'bg-red/20 text-fg0 shadow-[0_0_12px_rgba(251,73,52,0.4)] red-pulse';
+  'bg-red/20 text-fg0 border-[#fb4934]/70 shadow-[0_0_12px_rgba(251,73,52,0.4)] red-pulse';
 
-const DOT_OFF = 'w-1.5 h-1.5 rounded-full bg-fg4 shadow-[0_0_4px_rgba(168,153,132,0.5)]';
-const DOT_TRANSITIONING = 'w-1.5 h-1.5 rounded-full bg-yellow shadow-[0_0_5px_rgba(250,189,47,0.6)] amber-step-blink';
-const DOT_ON = 'w-1.5 h-1.5 rounded-full bg-green shadow-[0_0_5px_rgba(184,187,38,0.6)]';
-const DOT_EMERGENCY = 'w-1.5 h-1.5 rounded-full bg-red shadow-[0_0_6px_rgba(251,73,52,0.7)]';
+const DOT_OFF = 'w-1.5 h-1.5 shrink-0 rounded-full bg-fg4 shadow-[0_0_4px_rgba(168,153,132,0.5)]';
+const DOT_TRANSITIONING = 'w-1.5 h-1.5 shrink-0 rounded-full bg-yellow shadow-[0_0_5px_rgba(250,189,47,0.6)] amber-step-blink';
+const DOT_ON = 'w-1.5 h-1.5 shrink-0 rounded-full bg-green shadow-[0_0_5px_rgba(184,187,38,0.6)]';
+const DOT_EMERGENCY = 'w-1.5 h-1.5 shrink-0 rounded-full bg-red shadow-[0_0_6px_rgba(251,73,52,0.7)]';
 
 const PRESS = 'active:scale-95 active:translate-y-[1px]';
 
@@ -148,7 +148,7 @@ export function StateButton({
         data-state={dataState}
         data-tutorial-target={dataTutorialTarget}
       >
-        <span>{label}</span>
+        <span className="flex-1 text-left truncate">{label}</span>
         <span aria-hidden="true" className={dotClasses} />
       </button>
       <style>{CSS}</style>

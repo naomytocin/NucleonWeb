@@ -34,7 +34,7 @@ export function Lever({
   const isOn = s === 'on';
   const isTransitioning = s === 'transitioning';
 
-  const handleY = isTransitioning ? '0%' : isOn ? '-50%' : '50%';
+  const handleTop = isTransitioning ? '50%' : isOn ? '18%' : '82%';
   const handleBg = isOn ? 'var(--gruvbox-fg0)' : isTransitioning ? 'var(--gruvbox-fg1)' : 'var(--gruvbox-fg4)';
   const handleBorder = isOn ? 'var(--gruvbox-fg0)' : isTransitioning ? 'var(--gruvbox-fg1)' : 'var(--gruvbox-fg4)';
   const barPct = Math.round(v * 100);
@@ -48,28 +48,41 @@ export function Lever({
     <div className="lever-control" data-tutorial-target={dataTutorialTarget}>
       <div className="lever-label">{label}</div>
 
-      <div
-        className="lever-track"
-        onClick={handleClick}
-      >
+      <div className="lever-body">
         <div
-          className="lever-handle"
-          style={{
-            transform: `translate(-50%, ${handleY})`,
-            background: handleBg,
-            borderColor: handleBorder,
+          className="lever-track"
+          role="button"
+          tabIndex={disabled ? -1 : 0}
+          aria-label={`${label} lever`}
+          aria-pressed={isOn}
+          aria-disabled={disabled || undefined}
+          onClick={handleClick}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              handleClick();
+            }
           }}
-        />
-      </div>
+        >
+          <div
+            className="lever-handle"
+            style={{
+              top: handleTop,
+              background: handleBg,
+              borderColor: handleBorder,
+            }}
+          />
+        </div>
 
-      <div className="lever-bar-track">
-        <div
-          className="lever-bar-fill"
-          style={{
-            height: `${barPct}%`,
-            background: barBg,
-          }}
-        />
+        <div className="lever-bar-track" aria-hidden="true">
+          <div
+            className="lever-bar-fill"
+            style={{
+              height: `${barPct}%`,
+              background: barBg,
+            }}
+          />
+        </div>
       </div>
     </div>
   );
