@@ -115,7 +115,7 @@ export default function AnalogGauge(props: AnalogGaugeProps): JSX.Element {
   return (
     <div className="w-full h-full flex flex-col items-center gap-1">
       {/* Gauge label — HTML text above the SVG dial */}
-      <div className="text-[11px] font-medium tracking-wider uppercase text-zinc-400 mb-1">
+      <div className="text-[10px] font-medium tracking-[0.14em] uppercase text-[#bdae93] mb-0.5 shrink-0">
         {label}
       </div>
 
@@ -125,7 +125,7 @@ export default function AnalogGauge(props: AnalogGaugeProps): JSX.Element {
         width="100%"
         height="100%"
         preserveAspectRatio="xMidYMid meet"
-        className="w-full h-full"
+        className="w-full h-full min-h-0 flex-1"
         role="meter"
         aria-label={label}
         aria-valuenow={safeValue}
@@ -143,7 +143,7 @@ export default function AnalogGauge(props: AnalogGaugeProps): JSX.Element {
             return `M ${fmt(start.x)} ${fmt(start.y)} A ${ARC_RADIUS} ${ARC_RADIUS} 0 ${largeArcFlag} ${sweepFlag} ${fmt(end.x)} ${fmt(end.y)}`;
           })()}
           fill="none"
-          stroke="#3f3f46"
+          stroke="var(--gruvbox-bg2)"
           strokeWidth={2}
         />
 
@@ -163,7 +163,7 @@ export default function AnalogGauge(props: AnalogGaugeProps): JSX.Element {
               className="danger-zone"
               d={`M ${fmt(start.x)} ${fmt(start.y)} A ${ARC_RADIUS} ${ARC_RADIUS} 0 ${largeArcFlag} ${sweepFlag} ${fmt(end.x)} ${fmt(end.y)}`}
               fill="none"
-              stroke="#ef4444"
+              stroke="var(--gruvbox-red)"
               strokeWidth={3}
               aria-hidden="true"
             />
@@ -183,7 +183,7 @@ export default function AnalogGauge(props: AnalogGaugeProps): JSX.Element {
                   y1={fmt(outer.y)}
                   x2={fmt(inner.x)}
                   y2={fmt(inner.y)}
-                  stroke="#a1a1aa"
+                  stroke="var(--gruvbox-fg4)"
                   strokeWidth={1}
                 />
               </g>
@@ -204,7 +204,7 @@ export default function AnalogGauge(props: AnalogGaugeProps): JSX.Element {
                 textAnchor="middle"
                 dominantBaseline="central"
                 fontSize={9}
-                fill="#a1a1aa"
+                fill="var(--gruvbox-fg4)"
                 style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 500 }}
               >
                 {t.label}
@@ -230,11 +230,11 @@ export default function AnalogGauge(props: AnalogGaugeProps): JSX.Element {
         />
 
         {/* Center hub cap */}
-        <circle className="hub" cx={CENTER_X} cy={CENTER_Y} r={4} fill="#e4e4e7" stroke="#18181b" strokeWidth={1} />
+        <circle className="hub" cx={CENTER_X} cy={CENTER_Y} r={4} fill="var(--gruvbox-fg1)" stroke="var(--gruvbox-bg0-hard)" strokeWidth={1} />
       </svg>
 
       {/* Digital readout: tabular-nums, anchored BELOW pivot at y=148 (well clear of dial) */}
-      <div className="tabular-nums text-sm font-semibold text-zinc-100 mt-1" data-testid="readout">
+      <div className="tabular-nums text-[13px] font-semibold text-[#fbf1c7] shrink-0 leading-none" data-testid="readout">
         {displayReadout}
       </div>
     </div>

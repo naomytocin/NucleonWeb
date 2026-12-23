@@ -71,7 +71,7 @@ export default function Synchroscope(props: SynchroscopeProps): JSX.Element {
     <div className="w-full h-full flex flex-col items-center gap-1">
       {/* Generator name badge OUTSIDE needle sweep radius */}
       {generatorName && (
-        <div className="text-[11px] font-medium tracking-wider uppercase text-zinc-400 mb-1">
+        <div className="text-[10px] font-medium tracking-[0.16em] uppercase text-[#bdae93] mb-0.5 shrink-0">
           {generatorName}
         </div>
       )}
@@ -82,13 +82,13 @@ export default function Synchroscope(props: SynchroscopeProps): JSX.Element {
         width="100%"
         height="100%"
         preserveAspectRatio="xMidYMid meet"
-        className="w-full h-full"
+        className="w-full h-full min-h-0 flex-1"
         role="img"
         aria-label={generatorName ? `Synchroscope ${generatorName}` : 'Synchroscope'}
         data-testid="synchroscope"
       >
         {/* dial face */}
-        <circle cx={CENTER_X} cy={CENTER_Y} r={DIAL_RADIUS} fill="#09090b" stroke="#3f3f46" strokeWidth={1} />
+        <circle cx={CENTER_X} cy={CENTER_Y} r={DIAL_RADIUS} fill="var(--gruvbox-bg0-hard)" stroke="var(--gruvbox-bg2)" strokeWidth={1} />
 
         {/* zones: green at 0°, red at edges */}
         <g aria-hidden="true">
@@ -97,7 +97,7 @@ export default function Synchroscope(props: SynchroscopeProps): JSX.Element {
             data-testid="green-zone"
             d={arcPath(CENTER_X, CENTER_Y, ZONE_RADIUS, -SYNC_WINDOW_DEG, SYNC_WINDOW_DEG)}
             fill="none"
-            stroke="#22c55e"
+            stroke="var(--gruvbox-green)"
             strokeWidth={ZONE_WIDTH}
           />
           <path
@@ -105,7 +105,7 @@ export default function Synchroscope(props: SynchroscopeProps): JSX.Element {
             data-testid="red-zone"
             d={arcPath(CENTER_X, CENTER_Y, ZONE_RADIUS, -180, -180 + RED_EDGE_DEG)}
             fill="none"
-            stroke="#ef4444"
+            stroke="var(--gruvbox-red)"
             strokeWidth={ZONE_WIDTH}
           />
           <path
@@ -113,13 +113,13 @@ export default function Synchroscope(props: SynchroscopeProps): JSX.Element {
             data-testid="red-zone"
             d={arcPath(CENTER_X, CENTER_Y, ZONE_RADIUS, 180 - RED_EDGE_DEG, 180)}
             fill="none"
-            stroke="#ef4444"
+            stroke="var(--gruvbox-red)"
             strokeWidth={ZONE_WIDTH}
           />
         </g>
 
         {/* 0° sync marker at top */}
-        <path className="sync-marker" d={`M ${CENTER_X} 5 L ${CENTER_X - 4} 11 L ${CENTER_X + 4} 11 Z`} fill="#22c55e" aria-hidden="true" />
+        <path className="sync-marker" d={`M ${CENTER_X} 5 L ${CENTER_X - 4} 11 L ${CENTER_X + 4} 11 Z`} fill="var(--gruvbox-green)" aria-hidden="true" />
 
         {/* single needle: native SVG line, pivot locked to (100, 87.5) */}
         <line
@@ -138,7 +138,7 @@ export default function Synchroscope(props: SynchroscopeProps): JSX.Element {
         />
 
         {/* center hub */}
-        <circle className="hub" cx={CENTER_X} cy={CENTER_Y} r={4} fill="#e4e4e7" stroke="#18181b" strokeWidth={1} />
+        <circle className="hub" cx={CENTER_X} cy={CENTER_Y} r={4} fill="var(--gruvbox-fg1)" stroke="var(--gruvbox-bg0-hard)" strokeWidth={1} />
 
         {/* tabular-nums digital phase readout below dial */}
         <text
@@ -149,7 +149,7 @@ export default function Synchroscope(props: SynchroscopeProps): JSX.Element {
           textAnchor="middle"
           dominantBaseline="central"
           fontSize={12}
-          fill="#fafafa"
+          fill="var(--gruvbox-fg0)"
           fontWeight={600}
           style={{ fontVariantNumeric: 'tabular-nums' }}
         >

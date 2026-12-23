@@ -34,7 +34,7 @@ export default function TutorialBar({
 }: TutorialBarProps): JSX.Element {
   return (
     <footer
-      className="h-14 shrink-0 min-w-0 flex items-center gap-3 px-2 py-1.5 rounded border border-zinc-800 bg-zinc-950"
+      className="h-12 shrink-0 min-w-0 flex items-center gap-2.5 px-3 py-1 rounded-lg border border-[#504945] bg-[#282828] shadow-[inset_0_1px_0_rgba(251,241,199,0.05)]"
       role="region"
       aria-label="Guided tutorial"
       data-testid="tutorial-bar"
@@ -42,19 +42,19 @@ export default function TutorialBar({
       data-total-steps={total}
     >
       {/* step bar */}
-      <span className="shrink-0 font-mono text-[10px] tracking-widest text-zinc-300 tabular-nums">
-        Step {step} / {total}
+      <span className="shrink-0 font-mono text-[10px] tracking-[0.16em] text-[#fabd2f] tabular-nums">
+        STEP {step} / {total}
       </span>
 
       {/* target badge */}
       {target && (
-        <span className="shrink-0 px-2 py-0.5 text-[10px] font-mono text-amber-300 bg-amber-950/50 border border-amber-500/30 rounded">
+        <span className="shrink-0 px-1.5 py-0.5 text-[9px] font-mono tracking-wider text-[#fabd2f] bg-[#fabd2f]/10 border border-[#fabd2f]/30 rounded">
           {target.toUpperCase()}
         </span>
       )}
 
       {/* instruction */}
-      <p className="flex-1 min-w-0 text-xs font-mono text-zinc-200 leading-snug line-clamp-2">
+      <p className="flex-1 min-w-0 text-[11px] font-mono text-[#ebdbb2] leading-snug line-clamp-2">
         {instruction}
       </p>
 

@@ -89,7 +89,7 @@ const FASCIA_CLASSES =
 
 const BANK_CLASSES = [
   'flex min-w-0 flex-1 basis-0 flex-col gap-1',
-  'rounded-md border border-zinc-800 bg-zinc-900 p-1.5',
+  'rounded-md border border-[#504945] bg-[#1d2021] p-1.5',
   'shadow-[inset_0_0_14px_rgba(0,0,0,0.7)]',
   'backdrop-blur-sm',
 ].join(' ');
@@ -104,7 +104,7 @@ const TILE_BASE_CLASSES = [
 
 /** Inactive backlit tile: dim neutral, recessed. */
 const TILE_OFF_CLASSES =
-  'border-gray-600/50 bg-gray-800/20 text-gray-500 opacity-60';
+  'border-[#504945] bg-[#3c3836]/40 text-[#7c6f64] opacity-70';
 
 const TILE_OFF_STYLE: CSSProperties = {
   boxShadow: 'inset 0 0 6px rgba(0, 0, 0, 0.6)',
@@ -133,7 +133,7 @@ export function AnnunciatorBank({ alarms }: AnnunciatorBankProps): JSX.Element {
               tileStyle = TILE_OFF_STYLE;
             } else if (severity === 'emergency') {
               tileClasses =
-                'border-red-500 bg-red-900/35 text-gray-900 opacity-100 annunciator-tile-emergency';
+                'border-[#fb4934] bg-[#fb4934]/25 text-[#fbf1c7] opacity-100 annunciator-tile-emergency';
               tileStyle = {
                 boxShadow:
                   '0 0 18px rgba(251, 73, 52, 0.55), inset 0 0 6px rgba(255, 255, 255, 0.2)',
@@ -141,7 +141,7 @@ export function AnnunciatorBank({ alarms }: AnnunciatorBankProps): JSX.Element {
               };
             } else if (severity === 'warning') {
               tileClasses =
-                'border-yellow-400 bg-yellow-900/25 text-gray-900 opacity-100 annunciator-tile-warning';
+                'border-[#fabd2f] bg-[#fabd2f]/20 text-[#fbf1c7] opacity-100 annunciator-tile-warning';
               tileStyle = {
                 boxShadow:
                   '0 0 14px rgba(250, 189, 47, 0.45), inset 0 0 6px rgba(255, 255, 255, 0.2)',
@@ -150,7 +150,7 @@ export function AnnunciatorBank({ alarms }: AnnunciatorBankProps): JSX.Element {
             } else {
               /* normal — white/bright, steady, not blinking */
               tileClasses =
-                'border-gray-200 bg-gray-200/15 text-gray-100 opacity-100 annunciator-tile-normal';
+                'border-[#ebdbb2] bg-[#ebdbb2]/15 text-[#fbf1c7] opacity-100 annunciator-tile-normal';
               tileStyle = {
                 boxShadow:
                   '0 0 10px rgba(251, 241, 199, 0.25), inset 0 0 6px rgba(255, 255, 255, 0.2)',
