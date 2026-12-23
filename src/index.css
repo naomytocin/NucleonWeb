@@ -13,13 +13,13 @@
 :root,
 [data-theme='flexoki-dark'] {
   color-scheme: dark;
-  --bg: #100f0f;
-  --bg2: #1c1b1a;
-  --surface: #1c1b1a;
-  --surface2: #282726;
-  --well: #131212;
-  --border: #343331;
-  --border-strong: #575653;
+  --bg: #050505;
+  --bg2: #0d0d0c;
+  --surface: #111110;
+  --surface2: #1b1a19;
+  --well: #080808;
+  --border: #2b2a28;
+  --border-strong: #4c4b47;
   --muted: #6f6e69;
   --dim: #575653;
   --fg-muted: #b7b5ac;
@@ -44,7 +44,7 @@
   --info-soft: #16212c;
   --info-line: #2c5074;
 
-  --core-idle: #282726;
+  --core-idle: #242322;
   --core-warm: #c8961c;
   --core-hot: #d14d41;
   --steam: #4385be;
@@ -950,31 +950,17 @@
     stroke: var(--surface);
   }
 
-  /* ---- CRT glass overlay ---- */
+  /* ---- CRT glass overlay (continuous scale via --crt-i, set by applyCrt) ---- */
   .crt-root {
     position: fixed;
     inset: 0;
     z-index: 20;
     pointer-events: none;
     overflow: hidden;
-    --crt-scan-a: 0.16;
-    --crt-vig: 0.36;
-    --crt-corner: 0.82;
-    --crt-corner-r: 52px;
-  }
-
-  .crt-root--soft {
-    --crt-scan-a: 0.1;
-    --crt-vig: 0.24;
-    --crt-corner: 0.6;
-    --crt-corner-r: 42px;
-  }
-
-  .crt-root--full {
-    --crt-scan-a: 0.16;
-    --crt-vig: 0.36;
-    --crt-corner: 0.82;
-    --crt-corner-r: 52px;
+    --crt-scan-a: 0.15;
+    --crt-vig: 0.34;
+    --crt-corner: 0.8;
+    --crt-corner-r: 48px;
   }
 
   .crt-canvas {
@@ -988,7 +974,7 @@
   .crt-noise {
     position: absolute;
     inset: -8px;
-    opacity: 0.055;
+    opacity: calc(0.015 + 0.075 * var(--crt-i, 0.5));
     mix-blend-mode: screen;
     background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
     background-size: 180px 180px;
@@ -999,6 +985,7 @@
     position: absolute;
     inset: 0;
     pointer-events: none;
+    opacity: calc(0.15 + 0.85 * var(--crt-i, 0.5));
     background:
       linear-gradient(
         118deg,
@@ -1017,15 +1004,6 @@
         rgba(0, 0, 0, 0) 1px,
         rgba(0, 0, 0, 0) 3px
       ),
-      repeating-linear-gradient(
-        90deg,
-        rgba(255, 100, 60, 0.02) 0px,
-        rgba(255, 100, 60, 0.02) 1px,
-        rgba(110, 255, 130, 0.02) 1px,
-        rgba(110, 255, 130, 0.02) 2px,
-        rgba(100, 140, 255, 0.02) 2px,
-        rgba(100, 140, 255, 0.02) 3px
-      ),
       radial-gradient(
         ellipse at 50% 50%,
         rgba(0, 0, 0, 0) 42%,
@@ -1038,15 +1016,15 @@
 /* ---- CRT phosphor glow (driven by data-crt on <html>) ---- */
 [data-crt='soft'] body {
   text-shadow:
-    0 0 1px color-mix(in srgb, currentColor var(--crt-glow-1, 45%), transparent),
-    0 0 var(--crt-glow-blur, 6px) color-mix(in srgb, currentColor calc(var(--crt-glow-a, 28%) * 0.65), transparent);
+    0 0 1px color-mix(in srgb, currentColor calc(var(--crt-glow-1, 45%) * var(--crt-i, 0.25)), transparent),
+    0 0 var(--crt-glow-blur, 6px) color-mix(in srgb, currentColor calc(var(--crt-glow-a, 28%) * var(--crt-i, 0.25)), transparent);
 }
 
 [data-crt='full'] body {
   text-shadow:
-    0 0 1px color-mix(in srgb, currentColor var(--crt-glow-1, 52%), transparent),
-    0 0 var(--crt-glow-blur, 7px) color-mix(in srgb, currentColor var(--crt-glow-a, 32%), transparent),
-    0 0 calc(var(--crt-glow-blur, 7px) * 2.6) color-mix(in srgb, currentColor var(--crt-glow-far, 9%), transparent);
+    0 0 1px color-mix(in srgb, currentColor calc(var(--crt-glow-1, 52%) * var(--crt-i, 0.5)), transparent),
+    0 0 calc(var(--crt-glow-blur, 7px) * (0.4 + 0.6 * var(--crt-i, 0.5))) color-mix(in srgb, currentColor calc(var(--crt-glow-a, 32%) * var(--crt-i, 0.5)), transparent),
+    0 0 calc(var(--crt-glow-blur, 7px) * 2.6) color-mix(in srgb, currentColor calc(var(--crt-glow-far, 9%) * var(--crt-i, 0.5) * var(--crt-i, 0.5)), transparent);
 }
 
 [data-crt='soft'] .gauge-needle,

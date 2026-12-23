@@ -5,7 +5,7 @@ import { applyTheme, getSavedTheme } from './lib/theme';
 import { applyCrt, getSavedCrt } from './lib/crt';
 import './index.css';
 
-// Apply the saved theme and CRT level before the first paint to avoid a flash.
+// Apply the saved theme and CRT intensity before the first paint to avoid a flash.
 applyTheme(getSavedTheme());
 applyCrt(getSavedCrt());
 

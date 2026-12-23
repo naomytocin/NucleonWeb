@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import type { JSX } from 'react';
-import type { CrtLevel } from '../lib/crt';
+import type { CSSProperties, JSX } from 'react';
+import { crtBand } from '../lib/crt';
 
 /**
  * CRTOverlay — full-viewport CRT glass effect.
@@ -16,11 +16,13 @@ import type { CrtLevel } from '../lib/crt';
  *
  * The overlay is non-interactive (`pointer-events: none`, `aria-hidden`).
  * Motion (grain stepping, band, motes, flicker) is disabled when the user
- * prefers reduced motion; static scanlines/vignette remain.
+ * prefers reduced motion; static scanlines/vignette remain. Effect strength
+ * scales continuously with the 0..100 `intensity` prop (0 renders nothing).
  */
 
 export interface CRTOverlayProps {
-  level: CrtLevel;
+  /** Effect strength, 0..100. */
+  intensity: number;
   /** Change this (for example the theme id) to re-read the phosphor tint. */
   themeKey?: string;
 }
@@ -75,14 +77,14 @@ void main() {
   float frame = floor(uTime * 24.0) * uMotion;
   float g1 = hash21(px + vec2(frame * 12.9898, frame * 78.233));
   float g2 = hash21(floor(px * 0.5) + vec2(frame * 3.17, frame * 7.71));
-  float grain = (g1 - 0.5) * 0.16 + (g2 - 0.5) * 0.12;
+  float grain = (g1 - 0.5) * 0.12 + (g2 - 0.5) * 0.09;
 
   // Slow rolling refresh band (plus a fainter second harmonic).
   float bandY = fract(time * 0.042 + 0.18);
   float band = exp(-pow((uv.y - bandY) * 11.0, 2.0));
   float band2 = exp(-pow((uv.y - fract(time * 0.019 + 0.62)) * 22.0, 2.0));
   float flicker = 1.0 + uMotion * (0.012 * sin(uTime * 41.0) + 0.008 * sin(uTime * 13.7 + 1.3));
-  float bandAmt = (band * 0.05 + band2 * 0.02) * uIntensity * flicker;
+  float bandAmt = (band * 0.04 + band2 * 0.014) * uIntensity * flicker;
 
   // Static dust specks on the glass, sampled at three sparse scales.
   float specks = 0.0;
@@ -91,7 +93,7 @@ void main() {
     vec2 grid = dUv * (22.0 + fi * 19.0) + vec2(fi * 13.7, fi * 5.3);
     vec2 cell = floor(grid);
     vec2 f = fract(grid) - 0.5;
-    float present = step(0.88, hash21(cell + fi * 7.7));
+    float present = step(0.93, hash21(cell + fi * 7.7));
     vec2 off = (vec2(hash21(cell + 1.3), hash21(cell + 9.1)) - 0.5) * 0.55;
     float rad = mix(0.02, 0.10, hash21(cell + 4.2));
     float s = smoothstep(rad, 0.0, length(f - off));
@@ -101,7 +103,7 @@ void main() {
 
   // Soft cloudy smudges.
   float smudge = vnoise(dUv * 3.5 + 2.3) * vnoise(dUv * 8.0 + 7.1);
-  smudge = smoothstep(0.35, 0.8, smudge);
+  smudge = smoothstep(0.42, 0.85, smudge);
 
   // Slow drifting motes near the glass.
   float motes = 0.0;
@@ -116,7 +118,7 @@ void main() {
     vec2 mo = (vec2(hash21(mc + 11.1), hash21(mc + 5.7)) - 0.5) * 0.7;
     float md = smoothstep(0.12, 0.0, length(mf - mo));
     float twinkle = 0.55 + 0.45 * sin(uTime * 0.8 + mr * 19.0);
-    motes += step(0.84, mr) * md * mix(1.0, twinkle, uMotion);
+    motes += step(0.93, mr) * md * mix(1.0, twinkle, uMotion);
   }
   motes = min(motes, 1.0);
 
@@ -124,14 +126,14 @@ void main() {
   vec2 sp = (uv - vec2(0.2, 0.1)) * vec2(1.0, 1.7);
   float sheen = exp(-dot(sp, sp) * 5.5);
 
-  float dustAmt = (specks * 0.34 + smudge * 0.10 + motes * 0.24) * uIntensity;
+  float dustAmt = (specks * 0.2 + smudge * 0.05 + motes * 0.12) * uIntensity;
 
   // Compose darkening (negative grain) and light (positive grain + glows).
-  float dark = max(0.0, -grain) * (0.26 + 0.08 * uIntensity);
-  float light = max(0.0, grain) * (0.26 + 0.10 * uIntensity)
+  float dark = max(0.0, -grain) * (0.10 + 0.20 * uIntensity);
+  float light = max(0.0, grain) * (0.08 + 0.22 * uIntensity)
     + bandAmt
     + dustAmt
-    + sheen * 0.07 * uIntensity;
+    + sheen * 0.05 * uIntensity;
   float total = clamp(dark + light, 0.0, 0.9);
 
   float toneMix = hash21(px * 0.37 + 17.0);
@@ -184,21 +186,22 @@ function compileShader(gl: WebGLRenderingContext, type: number, source: string):
   return shader;
 }
 
-export function CRTOverlay({ level, themeKey }: CRTOverlayProps): JSX.Element | null {
+export function CRTOverlay({ intensity, themeKey }: CRTOverlayProps): JSX.Element | null {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [shaderFailed, setShaderFailed] = useState(false);
+  const normalized = Math.min(1, Math.max(0, intensity / 100));
   const paramsRef = useRef({
-    intensity: level === 'full' ? 1 : 0.55,
+    intensity: normalized,
     ...readThemeColors(),
   });
 
-  // Keep shader parameters in sync with the selected level and active theme.
+  // Keep shader parameters in sync with the selected intensity and active theme.
   useEffect(() => {
-    paramsRef.current.intensity = level === 'full' ? 1 : 0.55;
+    paramsRef.current.intensity = Math.min(1, Math.max(0, intensity / 100));
     const colors = readThemeColors();
     paramsRef.current.tint = colors.tint;
     paramsRef.current.paper = colors.paper;
-  }, [level, themeKey]);
+  }, [intensity, themeKey]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -316,14 +319,15 @@ export function CRTOverlay({ level, themeKey }: CRTOverlayProps): JSX.Element | 
     };
   }, []);
 
-  if (level === 'off') return null;
+  if (normalized <= 0) return null;
 
   return (
     <div
-      className={`crt-root crt-root--${level}`}
+      className={`crt-root crt-root--${crtBand(intensity)}`}
       aria-hidden="true"
       data-testid="crt-overlay"
       data-renderer={shaderFailed ? 'fallback' : 'shader'}
+      style={{ '--crt-i': normalized.toFixed(2) } as CSSProperties}
     >
       {shaderFailed ? <div className="crt-noise" /> : <canvas ref={canvasRef} className="crt-canvas" />}
       <div className="crt-scan" />

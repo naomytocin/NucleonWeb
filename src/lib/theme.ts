@@ -28,7 +28,7 @@ export const THEMES: readonly ThemeDefinition[] = [
     label: 'Flexoki Dark',
     family: 'Flexoki',
     mode: 'dark',
-    swatch: { bg: '#100f0f', surface: '#1c1b1a', fg: '#cecdc3', accent: '#da702c' },
+    swatch: { bg: '#050505', surface: '#111110', fg: '#cecdc3', accent: '#da702c' },
   },
   {
     id: 'flexoki-light',
