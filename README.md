@@ -1,7 +1,5 @@
 # NucleonWeb
 
-[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
-
 An RBMK-1000 reactor control-room simulator that runs in the browser.
 
 **Live site:** https://nucleonweb.naomytocin.workers.dev/
@@ -51,4 +49,4 @@ src/lib/         simulation state, tutorial logic, theme, CRT settings
 
 ## License
 
-[MIT + NO CLAUDE License (MITNC-1.0)](LICENSE). It is the MIT license plus an exclusion: Anthropic, PBC and its Claude tools and crawlers get no rights to use or train on this work. Everyone else can use, change, and sell it on MIT terms. This is source-available, not an OSI open-source license, because it names one company.
+MIT, with a no-Claude clause. See [LICENSE](LICENSE).
