@@ -1,7 +1,7 @@
 {
   "name": "nucleonweb",
   "version": "1.0.0",
-  "description": "",
+  "description": "Browser-based RBMK-1000 reactor control-room simulator with real physics, interactive tutorial, and CRT visuals.",
   "main": "index.js",
   "type": "module",
   "scripts": {
