@@ -46,7 +46,9 @@ describe('RBMKCore', () => {
     const svg = container.querySelector('svg');
     expect(svg).not.toBeNull();
     expect(svg?.getAttribute('viewBox')).toBe('0 0 320 320');
-    expect(svg?.getAttribute('class')).toBe('w-full h-full max-h-full aspect-square mx-auto');
+    const svgClass = svg?.getAttribute('class') ?? '';
+    expect(svgClass).toContain('w-full');
+    expect(svgClass).toContain('h-full');
   });
 
   it('has unique keys and zero duplicate coordinates (key=`${row}-${col}`)', () => {
@@ -197,7 +199,7 @@ describe('RBMKCore', () => {
     // floating tooltip: absolute positioned, dark background, pointer-events-none
     expect(tooltip.className).toContain('absolute');
     expect(tooltip.className).toContain('pointer-events-none');
-    expect(tooltip.className).toMatch(/bg-(zinc|slate|black|neutral|gray)/);
+    expect(tooltip.className).toContain('rbmk-tooltip');
 
     // row/column crosshairs are drawn for the hovered cell
     expect(container.querySelector('.rbmk-crosshair-row')).not.toBeNull();
@@ -222,6 +224,29 @@ describe('RBMKCore', () => {
     expect(screen.queryByRole('tooltip')).toBeNull();
     expect(onCellHover).toHaveBeenLastCalledWith(null);
     expect(container.querySelector('.rbmk-crosshair-row')).toBeNull();
+  });
+
+  it('renders a symmetric rod lattice (mirror and 90° rotation invariant)', () => {
+    const { container } = render(<RBMKCore />);
+    const rodCells = Array.from(container.querySelectorAll<SVGRectElement>('rect.rbmk-cell[data-rod="true"]'));
+    expect(rodCells.length).toBeGreaterThan(0);
+
+    for (const cell of rodCells) {
+      const row = Number(cell.getAttribute('data-row'));
+      const col = Number(cell.getAttribute('data-col'));
+      const type = cell.getAttribute('data-type');
+      const mirrors: Array<[number, number]> = [
+        [row, 28 - col],
+        [28 - row, col],
+        [col, row],
+      ];
+      for (const [r, c] of mirrors) {
+        const twin = container.querySelector<SVGRectElement>(`rect[data-key="${r}-${c}"]`);
+        expect(twin, `mirror of ${row}-${col} -> ${r}-${c}`).not.toBeNull();
+        expect(twin?.getAttribute('data-rod')).toBe('true');
+        expect(twin?.getAttribute('data-type')).toBe(type);
+      }
+    }
   });
 
   it('tooltip works for fuel channels too', () => {

@@ -2,26 +2,17 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, JSX, MouseEvent as ReactMouseEvent } from 'react';
 
 /**
- * RBMKCore — interactive circular-stepped RBMK-1000 core mimic map.
+ * RBMKCore — interactive symmetric RBMK-1000 core mimic map.
  *
- * A unique-keyed ~613-cell circular core grid rendered inside a
- * centered, responsive `viewBox="0 0 320 320"` SVG. Every cell is a square
- * channel tile (SVG `<rect>` with `rx="1.5"`) representing a fuel channel or a
- * control-rod position, keyed `key={`${row}-${col}`}` with zero duplicate coordinates.
+ * A 29×29 lattice (577 active cells inside the circular core radius) rendered
+ * in a centered, responsive `viewBox="0 0 320 320"` SVG. The map is invariant
+ * under horizontal, vertical and 90° rotations: the circular mask is centered
+ * on row/col 14 and the 69 control rods sit on a spacing-3 lattice that
+ * mirrors about the centre, with rod types assigned only from (|dr|, |dc|).
  *
- * Rod types (control rods): **RR** (manual), **AR** (automatic regulation),
- * **USP** (short bottom-entry absorber), **AZ** (emergency protection /
- * scram). Control-rod cells render live insertion depth (0–100 %) as a
- * crisp vertical fill gauge and expose `data-insertion`. Fuel channels shade
- * a square tile by local void % + power (Local MW) intensity.
- *
- * Hovering any cell draws row/column crosshairs, highlights the row/column,
- * fires `onCellHover`, and floats an absolutely-positioned, dark,
- * `pointer-events-none`, `tabular-nums` tooltip showing Coordinate, Channel/
- * Rod Type, Insertion %, Local MW and Void %.
- *
- * Dark RBMK control-room styling; `rodData` / `channelData` are optional and
- * keyed by `${row}-${col}`.
+ * Control-rod cells (RR/AR/USP/AZ) draw a vertical insertion gauge in the
+ * group color. Fuel channels shade by local power (MW) and coolant void %.
+ * Hovering any cell draws row/column crosshairs and a floating tooltip.
  */
 
 /** Core lattice size: 29×29 = 841 potential positions. */
@@ -90,14 +81,18 @@ export interface RBMKCoreProps {
 
 const GRID = RBMK_GRID_SIZE;
 const VIEW = RBMK_VIEWBOX_SIZE;
+const CENTER = 14; // centre of the 29×29 grid (0-indexed)
+const MAX_RADIUS = 13.6;
 /** Pitch between cell origins. */
 const CELL = VIEW / GRID;
 /** Inner padding inside each cell. */
-const CELL_GAP = CELL * 0.08;
+const CELL_GAP = CELL * 0.09;
 /** Drawable inner width of a cell. */
 const CELL_INNER = CELL - 2 * CELL_GAP;
 /** Rounded corner radius for square channel tiles. */
 const CELL_RX = 1.5;
+/** Local power (MW) that maps to a fully saturated hot channel tile. */
+const FUEL_POWER_FULL_SCALE_MW = 6;
 
 function round4(n: number): number {
   return Math.round((n + Number.EPSILON) * 1e4) / 1e4;
@@ -108,10 +103,7 @@ export function cellKey(row: number, col: number): string {
   return `${row}-${col}`;
 }
 
-/**
- * Square cell rectangle bounds for cell (row, col): inset square with rounded
- * corners, on the orthogonal lattice.
- */
+/** Square cell rectangle bounds for cell (row, col). */
 export function cellRect(row: number, col: number): { x: number; y: number; w: number; h: number } {
   const x = round4(col * CELL + CELL_GAP);
   const y = round4(row * CELL + CELL_GAP);
@@ -119,13 +111,16 @@ export function cellRect(row: number, col: number): { x: number; y: number; w: n
   return { x, y, w: s, h: s };
 }
 
+/** True when (row, col) lies inside the circular core mask. */
+function insideCore(row: number, col: number): boolean {
+  const dr = row - CENTER;
+  const dc = col - CENTER;
+  return Math.sqrt(dr * dr + dc * dc) <= MAX_RADIUS;
+}
+
 // ---------------------------------------------------------------------------
 // Numbers / colors
 // ---------------------------------------------------------------------------
-
-function clamp(n: number, lo: number, hi: number): number {
-  return Math.min(hi, Math.max(lo, n));
-}
 
 function safeNumber(v: unknown, fallback: number, min?: number, max?: number): number {
   const n = typeof v === 'number' && Number.isFinite(v) ? v : fallback;
@@ -149,73 +144,79 @@ function formatPct(v: number): string {
   return `${Math.round(clampPct(v))}%`;
 }
 
-type RGB = [number, number, number];
-
-function hexToRgb(hex: string): RGB {
-  const h = hex.replace('#', '');
-  const full = h.length === 3 ? h.split('').map((c) => c + c).join('') : h;
-  const n = parseInt(full, 16);
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-}
-
-/** Parse an rgb() or hex string into an RGB array. */
-function parseRgbColor(str: string): RGB {
-  if (str.startsWith('#')) return hexToRgb(str);
-  const m = str.match(/rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)/);
-  if (m) return [parseInt(m[1]), parseInt(m[2]), parseInt(m[3])];
-  return [0, 0, 0];
-}
-
-function mix(a: RGB, b: RGB, t: number): RGB {
-  const k = clamp(t, 0, 1);
-  return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
-}
-
-function rgbString(c: RGB): string {
-  return `rgb(${Math.round(c[0])}, ${Math.round(c[1])}, ${Math.round(c[2])})`;
-}
-
-const FUEL_IDLE: RGB = hexToRgb('#0b2a1e'); // dark graphite, idle
-const FUEL_AMBER: RGB = hexToRgb('#b45309'); // warming amber
-const FUEL_HOT: RGB = hexToRgb('#dc2626'); // hot thermal glow
-const VOID_STEAM: RGB = hexToRgb('#1e3a8a'); // coolant void → steam blue
-const CORE_BG: RGB = hexToRgb('#09090b');
-
-/** Fuel-cell fill: thermal ramp by power intensity + void shift. */
+/**
+ * Fuel-cell fill: thermal ramp by local power (idle → warm → hot), tinted by
+ * coolant void (steam). Colors resolve from the active theme's CSS tokens.
+ */
 export function fuelFill(voidPct: number, powerPct: number): string {
-  const v = clampPct(voidPct) / 100;
-  const p = clampPct(powerPct) / 100;
-  let base = mix(FUEL_IDLE, FUEL_AMBER, p);
-  base = mix(base, FUEL_HOT, p * p);
-  base = mix(base, VOID_STEAM, v * 0.35);
-  return rgbString(base);
+  const v = clampPct(voidPct);
+  const p = clampPct(powerPct);
+  const base =
+    p <= 50
+      ? `color-mix(in srgb, var(--core-warm) ${round4(p * 2)}%, var(--core-idle))`
+      : `color-mix(in srgb, var(--core-hot) ${round4((p - 50) * 2)}%, var(--core-warm))`;
+  if (v <= 0) return base;
+  return `color-mix(in srgb, var(--steam) ${round4(v * 0.35)}%, ${base})`;
 }
 
-const ROD_COLORS: Record<string, RGB> = {
-  RR: hexToRgb('#f59e0b'), // amber — manual control
-  AR: hexToRgb('#22d3ee'), // cyan — automatic regulation
-  USP: hexToRgb('#a78bfa'), // violet — short bottom-entry
-  AZ: hexToRgb('#ef4444'), // red — emergency protection / scram
+const ROD_COLOR_VARS: Record<string, string> = {
+  RR: 'var(--rod-rr)',
+  AR: 'var(--rod-ar)',
+  USP: 'var(--rod-usp)',
+  AZ: 'var(--rod-az)',
 };
 
-function rodRgb(type: string): RGB {
-  return ROD_COLORS[type.toUpperCase()] ?? hexToRgb('#e4e4e7');
+function rodColor(type: string): string {
+  return ROD_COLOR_VARS[type.toUpperCase()] ?? 'var(--fg-muted)';
 }
 
 // ---------------------------------------------------------------------------
-// Default rod layout — realistic sparse control-rod lattice when `rodData`
-// is not supplied. Spacing-3 orthogonal lattice cycling RR/AR/USP/AZ.
+// Default rod layout — symmetric control-rod lattice.
 // ---------------------------------------------------------------------------
 
-function buildDefaultRods(): Record<string, RodInfo> {
-  const rods: Record<string, RodInfo> = {};
-  let i = 0;
-  for (let row = 1; row < GRID; row += 3) {
-    for (let col = 1; col < GRID; col += 3) {
-      const type = ROD_TYPES[i % ROD_TYPES.length];
-      rods[cellKey(row, col)] = { insertion: 0, type };
-      i++;
+export interface RodPosition {
+  row: number;
+  col: number;
+  type: RodType;
+}
+
+/**
+ * Rod type from mirror-invariant offsets: depends only on (|dr|, |dc|), so a
+ * rod at (14+dr, 14+dc) has the same type as every mirrored twin.
+ */
+function rodTypeForOffset(absDr: number, absDc: number): RodType {
+  const lo = Math.min(absDr, absDc);
+  const hi = Math.max(absDr, absDc);
+  if (hi <= 3) return 'AR'; // central regulation cluster
+  if (absDr === absDc) return 'AZ'; // emergency bank on the diagonals
+  if (lo === 0) return 'RR'; // manual bank on the axes
+  if (hi <= 6) return 'RR';
+  if (hi >= 12 && lo === 6) return 'AZ';
+  return 'USP'; // short bottom-entry absorbers
+}
+
+function buildRodPositions(): RodPosition[] {
+  const out: RodPosition[] = [];
+  for (let row = 0; row < GRID; row++) {
+    for (let col = 0; col < GRID; col++) {
+      const dr = row - CENTER;
+      const dc = col - CENTER;
+      if (dr % 3 !== 0 || dc % 3 !== 0) continue;
+      if (!insideCore(row, col)) continue;
+      out.push({ row, col, type: rodTypeForOffset(Math.abs(dr), Math.abs(dc)) });
     }
+  }
+  return out;
+}
+
+/** 69 symmetric rod positions (rows/cols 2,5,…,26 inside the core circle). */
+export const DEFAULT_ROD_POSITIONS: readonly RodPosition[] = buildRodPositions();
+
+/** Default rod map keyed by `${row}-${col}` (all rods withdrawn). */
+export function defaultRodData(): Record<string, RodInfo> {
+  const rods: Record<string, RodInfo> = {};
+  for (const position of DEFAULT_ROD_POSITIONS) {
+    rods[cellKey(position.row, position.col)] = { insertion: 0, type: position.type };
   }
   return rods;
 }
@@ -228,21 +229,11 @@ function buildCells(
   rodData: Record<string, RodInfo> | undefined,
   channelData: Record<string, ChannelInfo> | undefined,
 ): RBMKCoreCell[] {
-  const rodMap = rodData ?? buildDefaultRods();
+  const rodMap = rodData ?? defaultRodData();
   const cells: RBMKCoreCell[] = [];
-  const CENTER = 14; // center of 29×29 grid (0-indexed)
-  const MAX_RADIUS = 13.6; // normalized radius 1.0 corresponds to distance 14
   for (let row = 0; row < GRID; row++) {
     for (let col = 0; col < GRID; col++) {
-      // Circular radius mask: cells outside normalized radius 1.0 are
-      // OMITTED entirely (not rendered at all).
-      const dr = row - CENTER;
-      const dc = col - CENTER;
-      const dist = Math.sqrt(dr * dr + dc * dc);
-      const isActive = dist <= MAX_RADIUS;
-
-      if (!isActive) continue; // Skip corner cells completely
-
+      if (!insideCore(row, col)) continue;
       const key = cellKey(row, col);
       const rod = rodMap[key];
       const type = rod ? (rod.type ? String(rod.type) : 'RR') : FUEL_CHANNEL_TYPE;
@@ -276,6 +267,9 @@ interface HoverState {
   top: number;
 }
 
+const TOOLTIP_WIDTH = 190;
+const TOOLTIP_HEIGHT = 126;
+
 export function RBMKCore(props: RBMKCoreProps): JSX.Element {
   const { rodData, channelData, onCellHover } = props;
 
@@ -293,8 +287,13 @@ export function RBMKCore(props: RBMKCoreProps): JSX.Element {
       if (wrapper && target && typeof target.getBoundingClientRect === 'function') {
         const wr = wrapper.getBoundingClientRect();
         const tr = target.getBoundingClientRect();
-        left = tr.left - wr.left + tr.width + 8;
-        top = tr.top - wr.top;
+        const relRight = tr.right - wr.left;
+        const relTop = tr.top - wr.top;
+        left =
+          relRight + 8 + TOOLTIP_WIDTH > wr.width
+            ? Math.max(4, tr.left - wr.left - TOOLTIP_WIDTH - 8)
+            : relRight + 8;
+        top = Math.min(Math.max(4, relTop - 6), Math.max(4, wr.height - TOOLTIP_HEIGHT));
       }
       setHovered({ cell, left, top });
       onCellHover?.({
@@ -322,17 +321,18 @@ export function RBMKCore(props: RBMKCoreProps): JSX.Element {
   const crossY = hoveredCell ? (hoveredCell.row + 0.5) * CELL : 0;
 
   return (
-    <div ref={wrapperRef} className="relative w-full h-full" data-testid="rbmk-core">
+    <div ref={wrapperRef} className="relative w-full h-full min-h-0" data-testid="rbmk-core">
       <svg
         xmlns="http://www.w3.org/2000/svg"
         viewBox={`0 0 ${VIEW} ${VIEW}`}
-        className="w-full h-full max-h-full aspect-square mx-auto"
+        preserveAspectRatio="xMidYMid meet"
+        className="block w-full h-full"
         role="img"
-        aria-label="RBMK-1000 reactor core mimic map, circular core ~613 channels"
+        aria-label="RBMK-1000 reactor core mimic map, 29 by 29 lattice with 577 channels"
         data-testid="rbmk-core-svg"
       >
-        {/* core background — obsidian fills the entire viewBox; inactive margin shows this */}
-        <rect x={0} y={0} width={VIEW} height={VIEW} fill={rgbString(CORE_BG)} />
+        {/* core background — fills the square viewBox; the letterboxed well matches it */}
+        <rect x={0} y={0} width={VIEW} height={VIEW} fill="var(--well)" />
 
         {/* row/column crosshairs for the hovered cell */}
         {hoveredCell && (
@@ -344,8 +344,6 @@ export function RBMKCore(props: RBMKCoreProps): JSX.Element {
               y={hoveredCell.row * CELL}
               width={VIEW}
               height={CELL}
-              fill="#e4e4e7"
-              fillOpacity={0.06}
               pointerEvents="none"
             />
             <rect
@@ -355,8 +353,6 @@ export function RBMKCore(props: RBMKCoreProps): JSX.Element {
               y={0}
               width={CELL}
               height={VIEW}
-              fill="#e4e4e7"
-              fillOpacity={0.06}
               pointerEvents="none"
             />
             <line
@@ -365,9 +361,6 @@ export function RBMKCore(props: RBMKCoreProps): JSX.Element {
               y1={0}
               x2={crossX}
               y2={VIEW}
-              stroke="#f8fafc"
-              strokeWidth={0.5}
-              strokeDasharray="2 2"
               pointerEvents="none"
             />
             <line
@@ -376,15 +369,12 @@ export function RBMKCore(props: RBMKCoreProps): JSX.Element {
               y1={crossY}
               x2={VIEW}
               y2={crossY}
-              stroke="#f8fafc"
-              strokeWidth={0.5}
-              strokeDasharray="2 2"
               pointerEvents="none"
             />
           </g>
         )}
 
-        {/* ~613 unique-keyed square channel tiles with rounded corners */}
+        {/* 577 unique-keyed square channel tiles with rounded corners */}
         {cells.map((cell) => {
           const key = cellKey(cell.row, cell.col);
           const rect = cellRect(cell.row, cell.col);
@@ -392,20 +382,12 @@ export function RBMKCore(props: RBMKCoreProps): JSX.Element {
           const inRow = hoveredCell?.row === cell.row;
           const inCol = hoveredCell?.col === cell.col;
           const insertionPct = clampPct(cell.insertion);
-
           const rod = cell.isRod;
-          // Compute base fill as RGB array
-          let baseFillRGB: RGB;
-          if (rod) {
-            const rgb = rodRgb(cell.type);
-            baseFillRGB = mix(rgb, CORE_BG, 0.45);
-          } else {
-            baseFillRGB = parseRgbColor(fuelFill(cell.void, cell.power));
-          }
-          const fill = rgbString(baseFillRGB);
-          const stroke = rod
-            ? rgbString(rodRgb(cell.type))
-            : '#27272a';
+          const colorVar = rod ? rodColor(cell.type) : 'transparent';
+
+          const fill = rod
+            ? `color-mix(in srgb, ${colorVar} 28%, var(--well))`
+            : fuelFill(cell.void, (cell.power / FUEL_POWER_FULL_SCALE_MW) * 100);
 
           const className = [
             'rbmk-cell',
@@ -420,99 +402,83 @@ export function RBMKCore(props: RBMKCoreProps): JSX.Element {
             .filter(Boolean)
             .join(' ');
 
-          const style: CSSProperties & { '--insertion'?: string; '--void'?: string; '--power'?: string } = {
+          const style = {
+            '--rod-color': colorVar,
             '--insertion': String(insertionPct),
             '--void': String(Math.round(clampPct(cell.void))),
             '--power': String(round4(cell.power)),
-            cursor: 'pointer',
-          };
+          } as CSSProperties;
 
-          const nodes = [
-            <rect
-              key={key}
-              data-key={key}
-              data-row={cell.row}
-              data-col={cell.col}
-              data-type={cell.type}
-              data-insertion={insertionPct}
-              data-rod={rod ? 'true' : 'false'}
-              data-testid="rbmk-cell"
-              className={className}
-              x={rect.x}
-              y={rect.y}
-              width={rect.w}
-              height={rect.h}
-              rx={CELL_RX}
-              fill={fill}
-              stroke={isHovered ? '#f8fafc' : stroke}
-              strokeWidth={isHovered ? 1.2 : 0.5}
-              vectorEffect="non-scaling-stroke"
-              style={style}
-              role="gridcell"
-              aria-label={`${key} ${cell.type}${rod ? ` insertion ${formatPct(insertionPct)}` : ''}`}
-              onMouseEnter={(event) => handleEnter(event, cell)}
-              onMouseLeave={handleLeave}
-            >
-              <title>{`R${cell.row} C${cell.col} · ${cell.type}`}</title>
-            </rect>,
-          ];
-
-          // Control-rod cells: crisp vertical fill gauge showing live insertion depth.
-          // 0% withdrawn = bright color indicator at top, 100% inserted = recessed dark slot (fill from bottom).
+          let insertionGauge: JSX.Element | null = null;
           if (rod) {
-            const s = rect.w; // CELL_INNER
-            const x0 = rect.x;
-            const y0 = rect.y;
-            const gaugeW = round4(s * 0.35);
-            const gaugeX = round4(x0 + (s - gaugeW) * 0.5);
-            const gaugeY = round4(y0 + s * 0.1);
-            const gaugeH = round4(s * 0.8);
+            const s = rect.w;
+            const gaugeW = round4(s * 0.34);
+            const gaugeX = round4(rect.x + (s - gaugeW) * 0.5);
+            const gaugeY = round4(rect.y + s * 0.12);
+            const gaugeH = round4(s * 0.76);
             const fillH = round4((gaugeH * insertionPct) / 100);
-            const fillY = round4(gaugeY + gaugeH - fillH); // fill from bottom up
-            const barColor = rgbString(rodRgb(cell.type));
-            const trackColor = rgbString(mix(rodRgb(cell.type), CORE_BG, 0.75));
-
-            nodes.push(
-              <rect
-                key={`${key}::insertion-track`}
-                className="rbmk-insertion-track"
-                x={gaugeX}
-                y={gaugeY}
-                width={gaugeW}
-                height={gaugeH}
-                rx={round4(gaugeW * 0.25)}
-                fill={trackColor}
-                stroke="#3f3f46"
-                strokeWidth={0.25}
-                pointerEvents="none"
-                aria-hidden="true"
-              />,
-            );
-            nodes.push(
-              <rect
-                key={`${key}::insertion`}
-                className="rbmk-insertion"
-                data-insertion={insertionPct}
-                x={gaugeX}
-                y={fillY}
-                width={gaugeW}
-                height={Math.max(0, fillH)}
-                rx={round4(gaugeW * 0.25)}
-                fill={barColor}
-                pointerEvents="none"
-                aria-hidden="true"
-              />,
+            const fillY = round4(gaugeY + gaugeH - fillH);
+            insertionGauge = (
+              <>
+                <rect
+                  className="rbmk-insertion-track"
+                  x={gaugeX}
+                  y={gaugeY}
+                  width={gaugeW}
+                  height={gaugeH}
+                  rx={round4(gaugeW * 0.25)}
+                  pointerEvents="none"
+                  aria-hidden="true"
+                />
+                <rect
+                  className="rbmk-insertion"
+                  data-insertion={insertionPct}
+                  x={gaugeX}
+                  y={fillY}
+                  width={gaugeW}
+                  height={Math.max(0, fillH)}
+                  rx={round4(gaugeW * 0.25)}
+                  pointerEvents="none"
+                  aria-hidden="true"
+                />
+              </>
             );
           }
 
-          return nodes;
+          return (
+            <g key={key} style={style}>
+              <rect
+                data-key={key}
+                data-row={cell.row}
+                data-col={cell.col}
+                data-type={cell.type}
+                data-insertion={insertionPct}
+                data-rod={rod ? 'true' : 'false'}
+                data-testid="rbmk-cell"
+                className={className}
+                x={rect.x}
+                y={rect.y}
+                width={rect.w}
+                height={rect.h}
+                rx={CELL_RX}
+                fill={fill}
+                role="gridcell"
+                aria-label={`${key} ${cell.type}${rod ? ` insertion ${formatPct(insertionPct)}` : ''}`}
+                onMouseEnter={(event) => handleEnter(event, cell)}
+                onMouseLeave={handleLeave}
+              >
+                <title>{`R${cell.row} C${cell.col} · ${cell.type}`}</title>
+              </rect>
+              {insertionGauge}
+            </g>
+          );
         })}
       </svg>
 
-      {/* Floating tooltip: absolute, dark, pointer-events-none, tabular-nums. */}
+      {/* Floating tooltip: absolute, pointer-events-none, tabular-nums. */}
       {hoveredCell && hovered && (
         <div
-          className="rbmk-tooltip pointer-events-none absolute z-50 min-w-[150px] rounded-md border border-zinc-700 bg-zinc-950/95 px-2.5 py-2 text-[10px] leading-tight text-zinc-100 shadow-lg tabular-nums"
+          className="rbmk-tooltip absolute pointer-events-none tabular-nums"
           style={{
             left: hovered.left,
             top: hovered.top,
@@ -522,32 +488,32 @@ export function RBMKCore(props: RBMKCoreProps): JSX.Element {
           role="tooltip"
           data-testid="rbmk-tooltip"
         >
-          <div className="mb-1 font-semibold uppercase tracking-wide text-zinc-400">
+          <div className="mb-1 font-semibold uppercase tracking-wide text-[var(--fg-muted)]">
             RBMK-1000 · {hoveredCell.isRod ? 'Control Rod' : 'Fuel Channel'}
           </div>
           <dl className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 tabular-nums">
-            <dt className="text-zinc-400">Coordinate</dt>
-            <dd className="tabular-nums text-zinc-100" data-testid="tooltip-coordinate">
+            <dt className="text-[var(--muted)]">Coordinate</dt>
+            <dd className="tabular-nums text-[var(--fg-strong)]" data-testid="tooltip-coordinate">
               R{hoveredCell.row} C{hoveredCell.col} · {cellKey(hoveredCell.row, hoveredCell.col)}
             </dd>
 
-            <dt className="text-zinc-400">Channel/Rod Type</dt>
-            <dd className="tabular-nums text-zinc-100" data-testid="tooltip-type">
+            <dt className="text-[var(--muted)]">Channel/Rod Type</dt>
+            <dd className="tabular-nums text-[var(--fg-strong)]" data-testid="tooltip-type">
               {hoveredCell.type}
             </dd>
 
-            <dt className="text-zinc-400">Insertion %</dt>
-            <dd className="tabular-nums text-zinc-100" data-testid="tooltip-insertion">
+            <dt className="text-[var(--muted)]">Insertion %</dt>
+            <dd className="tabular-nums text-[var(--fg-strong)]" data-testid="tooltip-insertion">
               {formatPct(hoveredCell.insertion)}
             </dd>
 
-            <dt className="text-zinc-400">Local MW</dt>
-            <dd className="tabular-nums text-zinc-100" data-testid="tooltip-power">
+            <dt className="text-[var(--muted)]">Local MW</dt>
+            <dd className="tabular-nums text-[var(--fg-strong)]" data-testid="tooltip-power">
               {formatNumber(hoveredCell.power)}
             </dd>
 
-            <dt className="text-zinc-400">Void %</dt>
-            <dd className="tabular-nums text-zinc-100" data-testid="tooltip-void">
+            <dt className="text-[var(--muted)]">Void %</dt>
+            <dd className="tabular-nums text-[var(--fg-strong)]" data-testid="tooltip-void">
               {formatPct(hoveredCell.void)}
             </dd>
           </dl>

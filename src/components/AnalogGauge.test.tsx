@@ -107,25 +107,28 @@ describe('AnalogGauge', () => {
     expect(readout.textContent).toContain('kW');
   });
 
-  it('needle is zinc-400 by default', () => {
+  it('needle is neutral by default', () => {
     const { container } = renderGauge({ value: 50 });
     const needle = getNeedle(container);
-    expect(needle.getAttribute('stroke')).toBe('#a1a1aa');
+    expect(needle.getAttribute('data-danger')).toBe('false');
+    expect(needle.classList.contains('gauge-needle')).toBe(true);
+    expect(needle.classList.contains('gauge-needle--danger')).toBe(false);
   });
 
-  it('needle turns red-500 inside dangerZone', () => {
+  it('needle turns danger-colored inside dangerZone', () => {
     const { container } = renderGauge({ value: 90, dangerZone: { min: 80, max: 100 } });
     const needle = getNeedle(container);
-    expect(needle.getAttribute('stroke')).toBe('#ef4444');
+    expect(needle.getAttribute('data-danger')).toBe('true');
+    expect(needle.classList.contains('gauge-needle--danger')).toBe(true);
   });
 
-  it('needle is zinc-400 outside dangerZone', () => {
+  it('needle is neutral outside dangerZone', () => {
     const { container } = renderGauge({ value: 50, dangerZone: { min: 80, max: 100 } });
-    expect(getNeedle(container).getAttribute('stroke')).toBe('#a1a1aa');
+    expect(getNeedle(container).getAttribute('data-danger')).toBe('false');
   });
 
   it('dangerZone edges are inclusive', () => {
     const { container } = renderGauge({ value: 80, dangerZone: { min: 80, max: 100 } });
-    expect(getNeedle(container).getAttribute('stroke')).toBe('#ef4444');
+    expect(getNeedle(container).getAttribute('data-danger')).toBe('true');
   });
 });

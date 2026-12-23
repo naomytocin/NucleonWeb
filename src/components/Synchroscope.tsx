@@ -3,30 +3,27 @@ import type { JSX } from 'react';
 /**
  * Synchroscope — clean minimalist synchroscope for RBMK-1000 generator sync.
  *
- * Circular dial (viewBox="0 0 200 175") with a single needle rotating around
+ * Circular dial (`viewBox="0 0 200 175"`) with a single needle rotating around
  * center pivot (100, 87.5) via native SVG `transform="rotate(<deg> 100 87.5)"`.
  * Needle angle equals `phaseDegrees`; 0° = in sync at top.
- * Generator badge (TG-1/TG-2) placed OUTSIDE needle sweep radius so needle
- * never overlaps text.
- * Green zone at 0°, red zones at edges.
- * tabular-nums digital phase readout below dial.
- * Responsive w-full h-full.
+ * Green zone at 0°, red zones at the edges, tick marks every 30°.
+ * Generator badge and tabular-nums phase readout are HTML outside the dial.
  */
 export interface SynchroscopeProps {
   /** Phase difference between generator and grid in degrees; 0° = in sync. */
   phaseDegrees: number;
-  /** Optional generator name badge (e.g., "TG-1", "TG-2"). Placed outside sweep radius. */
+  /** Optional generator name badge (e.g., "TG-1", "TG-2"). */
   generatorName?: string;
 }
 
 const VIEWBOX_WIDTH = 200;
 const VIEWBOX_HEIGHT = 175;
 const CENTER_X = VIEWBOX_WIDTH / 2; // 100 — needle pivot
-const CENTER_Y = 87.5; // pivot point, leaving room below for readout
-const DIAL_RADIUS = 62; // smaller dial to leave room for labels
-const ZONE_RADIUS = 58;
+const CENTER_Y = 87.5; // pivot point
+const DIAL_RADIUS = 54;
+const ZONE_RADIUS = 47;
 const ZONE_WIDTH = 4;
-const NEEDLE_LENGTH = 46; // reaches near dial edge
+const NEEDLE_LENGTH = 40;
 const SYNC_WINDOW_DEG = 10; // green zone half-width around 0°
 const RED_EDGE_DEG = 30; // red zones at the edges (near ±180°)
 
@@ -44,7 +41,7 @@ function pointAt(angleDeg: number, radius: number, cx: number = CENTER_X, cy: nu
   return { x: cx + radius * Math.sin(rad), y: cy - radius * Math.cos(rad) };
 }
 
-/** SVG arc path between two angles (clockwise-increasing) on a circle. */
+/** SVG arc path between two angles on a circle. */
 function arcPath(cx: number, cy: number, radius: number, startAngleDeg: number, endAngleDeg: number): string {
   const start = pointAt(startAngleDeg, radius, cx, cy);
   const end = pointAt(endAngleDeg, radius, cx, cy);
@@ -60,18 +57,21 @@ function formatNumber(v: number): string {
   return r === Math.round(r) ? String(Math.round(r)) : String(r);
 }
 
+const TICK_ANGLES = [-150, -120, -90, -60, -30, 30, 60, 90, 120, 150];
+
 export default function Synchroscope(props: SynchroscopeProps): JSX.Element {
   const { phaseDegrees, generatorName } = props;
 
   const rawPhase = Number.isFinite(phaseDegrees) ? phaseDegrees : 0;
-  const angle = round4(rawPhase); // SVG rotate handles any degree value; 0° = in sync
+  const angle = round4(rawPhase);
+  const inSync = Math.abs(rawPhase) <= SYNC_WINDOW_DEG;
   const readout = `${formatNumber(rawPhase)}°`;
 
   return (
-    <div className="w-full h-full flex flex-col items-center gap-1">
+    <div className="w-full h-full min-h-0 flex flex-col items-center gap-0.5">
       {/* Generator name badge OUTSIDE needle sweep radius */}
       {generatorName && (
-        <div className="text-[11px] font-medium tracking-wider uppercase text-zinc-400 mb-1">
+        <div className="shrink-0 text-[10px] font-medium tracking-[0.14em] uppercase text-[var(--fg-muted)] leading-none pt-1">
           {generatorName}
         </div>
       )}
@@ -79,51 +79,69 @@ export default function Synchroscope(props: SynchroscopeProps): JSX.Element {
       <svg
         xmlns="http://www.w3.org/2000/svg"
         viewBox={`0 0 ${VIEWBOX_WIDTH} ${VIEWBOX_HEIGHT}`}
-        width="100%"
-        height="100%"
         preserveAspectRatio="xMidYMid meet"
-        className="w-full h-full"
+        className="block w-full h-full min-h-0 flex-1"
         role="img"
         aria-label={generatorName ? `Synchroscope ${generatorName}` : 'Synchroscope'}
         data-testid="synchroscope"
+        data-in-sync={inSync ? 'true' : 'false'}
       >
         {/* dial face */}
-        <circle cx={CENTER_X} cy={CENTER_Y} r={DIAL_RADIUS} fill="#09090b" stroke="#3f3f46" strokeWidth={1} />
+        <circle className="synchro-dial" cx={CENTER_X} cy={CENTER_Y} r={DIAL_RADIUS} strokeWidth={1} />
+
+        {/* minor ticks every 30° (paths, not lines, so the needle stays the only <line>) */}
+        <g aria-hidden="true">
+          {TICK_ANGLES.map((deg) => {
+            const a = pointAt(deg, ZONE_RADIUS - 3);
+            const b = pointAt(deg, ZONE_RADIUS - 8);
+            return (
+              <path
+                key={deg}
+                className="synchro-tick"
+                d={`M ${fmt(a.x)} ${fmt(a.y)} L ${fmt(b.x)} ${fmt(b.y)}`}
+                fill="none"
+                strokeWidth={1}
+              />
+            );
+          })}
+        </g>
 
         {/* zones: green at 0°, red at edges */}
         <g aria-hidden="true">
           <path
-            className="zone zone-green"
+            className="zone zone-green synchro-zone-green"
             data-testid="green-zone"
             d={arcPath(CENTER_X, CENTER_Y, ZONE_RADIUS, -SYNC_WINDOW_DEG, SYNC_WINDOW_DEG)}
             fill="none"
-            stroke="#22c55e"
             strokeWidth={ZONE_WIDTH}
+            strokeLinecap="round"
           />
           <path
-            className="zone zone-red"
+            className="zone zone-red synchro-zone-red"
             data-testid="red-zone"
             d={arcPath(CENTER_X, CENTER_Y, ZONE_RADIUS, -180, -180 + RED_EDGE_DEG)}
             fill="none"
-            stroke="#ef4444"
             strokeWidth={ZONE_WIDTH}
           />
           <path
-            className="zone zone-red"
+            className="zone zone-red synchro-zone-red"
             data-testid="red-zone"
             d={arcPath(CENTER_X, CENTER_Y, ZONE_RADIUS, 180 - RED_EDGE_DEG, 180)}
             fill="none"
-            stroke="#ef4444"
             strokeWidth={ZONE_WIDTH}
           />
         </g>
 
         {/* 0° sync marker at top */}
-        <path className="sync-marker" d={`M ${CENTER_X} 5 L ${CENTER_X - 4} 11 L ${CENTER_X + 4} 11 Z`} fill="#22c55e" aria-hidden="true" />
+        <path
+          className="sync-marker synchro-marker"
+          d={`M ${CENTER_X} 23 L ${CENTER_X - 4} 29 L ${CENTER_X + 4} 29 Z`}
+          aria-hidden="true"
+        />
 
         {/* single needle: native SVG line, pivot locked to (100, 87.5) */}
         <line
-          className="needle stroke-zinc-400"
+          className={inSync ? 'needle synchro-needle synchro-needle--sync' : 'needle synchro-needle'}
           data-testid="needle"
           data-angle={angle}
           data-phase={rawPhase}
@@ -131,31 +149,22 @@ export default function Synchroscope(props: SynchroscopeProps): JSX.Element {
           y1={CENTER_Y}
           x2={CENTER_X}
           y2={CENTER_Y - NEEDLE_LENGTH}
-          stroke="#a1a1aa"
-          strokeWidth={1.5}
+          strokeWidth={2}
           strokeLinecap="round"
           transform={`rotate(${angle} ${CENTER_X} ${CENTER_Y})`}
         />
 
         {/* center hub */}
-        <circle className="hub" cx={CENTER_X} cy={CENTER_Y} r={4} fill="#e4e4e7" stroke="#18181b" strokeWidth={1} />
-
-        {/* tabular-nums digital phase readout below dial */}
-        <text
-          className="readout tabular-nums"
-          data-testid="readout"
-          x={CENTER_X}
-          y={148}
-          textAnchor="middle"
-          dominantBaseline="central"
-          fontSize={12}
-          fill="#fafafa"
-          fontWeight={600}
-          style={{ fontVariantNumeric: 'tabular-nums' }}
-        >
-          {readout}
-        </text>
+        <circle className="hub synchro-hub" cx={CENTER_X} cy={CENTER_Y} r={3.5} strokeWidth={1} />
       </svg>
+
+      {/* tabular-nums digital phase readout below the dial */}
+      <div
+        className="shrink-0 tabular-nums text-[13px] font-semibold leading-none text-[var(--fg-strong)] pb-0.5"
+        data-testid="readout"
+      >
+        {readout}
+      </div>
     </div>
   );
 }

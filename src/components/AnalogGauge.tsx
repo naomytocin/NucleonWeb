@@ -3,18 +3,13 @@ import type { JSX } from 'react';
 /**
  * AnalogGauge — clean minimalist analog gauge for the RBMK-1000 control room.
  *
- * viewBox="0 0 200 175" with the SVG dial only (arc, ticks, needle, hub).
- * Label and digital readout are HTML elements above/below the SVG to avoid
- * text-dial overlap.
+ * `viewBox="0 0 200 175"` with the SVG dial only (arc, value arc, ticks,
+ * needle, hub). Label and digital readout are HTML elements above/below the
+ * SVG so text never collides with the dial.
  *
- * Arc spans -120° to +120° (top-centered, min at bottom-left, max at bottom-right).
- * Only 3 tick labels: Min at -120°, Mid at 0°, Max at +120°, placed OUTSIDE arc radius (r=72).
- * Thin needle: native SVG <line> rotated with transform="rotate(<angle> 100 87.5)" locked to center pivot.
- * Center hub cap: small circle at center.
- * Digital readout: tabular-nums text-sm font-semibold, below the SVG dial.
- * value displayed cleanly: Math.round() or .toFixed(1)/.toFixed(2) — NEVER raw floating-point.
- * dangerZone: needle turns red-500 while value inside it.
- * Responsive w-full h-full.
+ * Arc spans -120° to +120° (top-centered). Three tick labels (Min / Mid / Max)
+ * sit outside the arc radius. The needle is a single SVG <line> rotated about
+ * the fixed pivot (100, 87.5). Colors come from the active theme tokens.
  */
 export interface AnalogGaugeProps {
   /** Text label rendered above the dial (HTML). */
@@ -29,7 +24,7 @@ export interface AnalogGaugeProps {
   unit: string;
   /** @deprecated Fixed at 3 tick labels (Min, Mid, Max). Kept for compatibility. */
   tickCount?: number;
-  /** Optional danger band in value units; needle turns red-500 while value is inside it. */
+  /** Optional danger band in value units; needle turns danger-colored inside it. */
   dangerZone?: { min: number; max: number };
   /** Optional formatted readout text for the digital display. If not provided, value is formatted automatically. */
   readout?: string;
@@ -41,9 +36,9 @@ const VIEWBOX_WIDTH = 200;
 const VIEWBOX_HEIGHT = 175;
 const CENTER_X = VIEWBOX_WIDTH / 2; // 100
 const CENTER_Y = 87.5; // pivot point, leaving room below for readout
-const ARC_RADIUS = 70; // main arc radius
-const LABEL_RADIUS = 72; // tick labels placed OUTSIDE arc radius
-const NEEDLE_LENGTH = 58; // needle reaches near arc
+const ARC_RADIUS = 58; // main arc radius
+const LABEL_RADIUS = 73; // tick labels placed OUTSIDE arc radius
+const NEEDLE_LENGTH = 48; // needle reaches near arc
 const START_ANGLE_DEG = -120; // min at bottom-left
 const END_ANGLE_DEG = 120; // max at bottom-right
 const SWEEP_DEG = END_ANGLE_DEG - START_ANGLE_DEG; // 240°
@@ -74,14 +69,21 @@ function valueToAngle(value: number, min: number, max: number): number {
   return START_ANGLE_DEG + t * SWEEP_DEG;
 }
 
-/** Format a number cleanly: integer when whole, otherwise 1-2 decimals, no raw floating-point strings. */
+/** SVG arc path on the dial circle between two angles. */
+function arcPath(startAngle: number, endAngle: number, radius: number): string {
+  const start = pointAt(startAngle, radius);
+  const end = pointAt(endAngle, radius);
+  const largeArcFlag = Math.abs(endAngle - startAngle) > 180 ? 1 : 0;
+  const sweepFlag = endAngle >= startAngle ? 1 : 0;
+  return `M ${fmt(start.x)} ${fmt(start.y)} A ${radius} ${radius} 0 ${largeArcFlag} ${sweepFlag} ${fmt(end.x)} ${fmt(end.y)}`;
+}
+
+/** Format a number cleanly: integer when whole, otherwise 1-2 decimals. */
 function formatNumber(v: number): string {
   if (!Number.isFinite(v)) return '—';
   if (Object.is(v, -0)) return '0';
-  // Round to 2 decimal places max, trim trailing zeros
   const rounded = Math.round(v * 100) / 100;
   if (Number.isInteger(rounded)) return String(rounded);
-  // Check if 1 decimal is enough
   const oneDecimal = Math.round(v * 10) / 10;
   if (Math.abs(oneDecimal - rounded) < 0.001) return String(oneDecimal);
   return String(rounded);
@@ -100,32 +102,28 @@ export default function AnalogGauge(props: AnalogGaugeProps): JSX.Element {
 
   const angle = round4(valueToAngle(value, min, max));
   const danger = inDanger(value, dangerZone);
-  const needleColor = danger ? '#ef4444' : '#a1a1aa';
-
   const displayReadout = readout ?? `${formatNumber(value)}${unit ? ` ${unit}` : ''}`;
   const safeValue = Number.isFinite(value) ? value : undefined;
 
   // Only 3 tick labels: Min, Mid, Max
   const tickLabels = [
-    { angle: START_ANGLE_DEG, value: min, label: formatNumber(min) },
-    { angle: 0, value: (min + max) / 2, label: formatNumber((min + max) / 2) },
-    { angle: END_ANGLE_DEG, value: max, label: formatNumber(max) },
+    { angle: START_ANGLE_DEG, label: formatNumber(min) },
+    { angle: 0, label: formatNumber((min + max) / 2) },
+    { angle: END_ANGLE_DEG, label: formatNumber(max) },
   ];
 
   return (
-    <div className="w-full h-full flex flex-col items-center gap-1">
+    <div className="w-full h-full min-h-0 flex flex-col items-center gap-0.5 px-2 py-1">
       {/* Gauge label — HTML text above the SVG dial */}
-      <div className="text-[11px] font-medium tracking-wider uppercase text-zinc-400 mb-1">
+      <div className="shrink-0 text-[10px] font-medium tracking-[0.14em] uppercase text-[var(--fg-muted)] leading-none pt-1">
         {label}
       </div>
 
       <svg
         xmlns="http://www.w3.org/2000/svg"
         viewBox={`0 0 ${VIEWBOX_WIDTH} ${VIEWBOX_HEIGHT}`}
-        width="100%"
-        height="100%"
         preserveAspectRatio="xMidYMid meet"
-        className="w-full h-full"
+        className="w-full h-full min-h-0 flex-1 overflow-visible"
         role="meter"
         aria-label={label}
         aria-valuenow={safeValue}
@@ -135,76 +133,77 @@ export default function AnalogGauge(props: AnalogGaugeProps): JSX.Element {
       >
         {/* Main arc track */}
         <path
-          d={(() => {
-            const start = pointAt(START_ANGLE_DEG, ARC_RADIUS);
-            const end = pointAt(END_ANGLE_DEG, ARC_RADIUS);
-            const largeArcFlag = 1; // 240° > 180°
-            const sweepFlag = 1;
-            return `M ${fmt(start.x)} ${fmt(start.y)} A ${ARC_RADIUS} ${ARC_RADIUS} 0 ${largeArcFlag} ${sweepFlag} ${fmt(end.x)} ${fmt(end.y)}`;
-          })()}
+          className="gauge-track"
+          d={arcPath(START_ANGLE_DEG, END_ANGLE_DEG, ARC_RADIUS)}
           fill="none"
-          stroke="#3f3f46"
           strokeWidth={2}
         />
 
-        {/* Optional danger zone along the arc */}
-        {dangerZone && Number.isFinite(dangerZone.min) && Number.isFinite(dangerZone.max) && (() => {
-          const lo = clamp(Math.min(dangerZone.min, dangerZone.max), min, max);
-          const hi = clamp(Math.max(dangerZone.min, dangerZone.max), min, max);
-          if (hi <= lo) return null;
-          const startAngle = valueToAngle(lo, min, max);
-          const endAngle = valueToAngle(hi, min, max);
-          const start = pointAt(startAngle, ARC_RADIUS);
-          const end = pointAt(endAngle, ARC_RADIUS);
-          const largeArcFlag = Math.abs(endAngle - startAngle) > 180 ? 1 : 0;
-          const sweepFlag = endAngle >= startAngle ? 1 : 0;
-          return (
-            <path
-              className="danger-zone"
-              d={`M ${fmt(start.x)} ${fmt(start.y)} A ${ARC_RADIUS} ${ARC_RADIUS} 0 ${largeArcFlag} ${sweepFlag} ${fmt(end.x)} ${fmt(end.y)}`}
-              fill="none"
-              stroke="#ef4444"
-              strokeWidth={3}
-              aria-hidden="true"
-            />
-          );
-        })()}
+        {/* Value arc from min to the current reading */}
+        {Math.abs(angle - START_ANGLE_DEG) > 0.4 && (
+          <path
+            className={danger ? 'gauge-value-arc gauge-value-arc--danger' : 'gauge-value-arc'}
+            d={arcPath(START_ANGLE_DEG, angle, ARC_RADIUS)}
+            fill="none"
+            strokeWidth={3}
+            aria-hidden="true"
+          />
+        )}
 
-        {/* Tick marks at Min, Mid, Max (hairlines on the arc) */}
+        {/* Optional danger zone along the arc */}
+        {dangerZone &&
+          Number.isFinite(dangerZone.min) &&
+          Number.isFinite(dangerZone.max) &&
+          (() => {
+            const lo = clamp(Math.min(dangerZone.min, dangerZone.max), min, max);
+            const hi = clamp(Math.max(dangerZone.min, dangerZone.max), min, max);
+            if (hi <= lo) return null;
+            const startAngle = valueToAngle(lo, min, max);
+            const endAngle = valueToAngle(hi, min, max);
+            return (
+              <path
+                className="danger-zone gauge-danger"
+                d={arcPath(startAngle, endAngle, ARC_RADIUS)}
+                fill="none"
+                strokeWidth={3}
+                strokeLinecap="butt"
+                aria-hidden="true"
+              />
+            );
+          })()}
+
+        {/* Tick marks at Min, Mid, Max */}
         <g className="ticks" aria-hidden="true">
           {tickLabels.map((t, i) => {
-            const outer = pointAt(t.angle, ARC_RADIUS);
-            const inner = pointAt(t.angle, ARC_RADIUS - 8);
+            const outer = pointAt(t.angle, ARC_RADIUS + 4);
+            const inner = pointAt(t.angle, ARC_RADIUS - 4);
             return (
-              <g key={i}>
-                <line
-                  className="tick"
-                  x1={fmt(outer.x)}
-                  y1={fmt(outer.y)}
-                  x2={fmt(inner.x)}
-                  y2={fmt(inner.y)}
-                  stroke="#a1a1aa"
-                  strokeWidth={1}
-                />
-              </g>
+              <line
+                key={i}
+                className="tick gauge-tick"
+                x1={fmt(outer.x)}
+                y1={fmt(outer.y)}
+                x2={fmt(inner.x)}
+                y2={fmt(inner.y)}
+                strokeWidth={1}
+              />
             );
           })}
         </g>
 
-        {/* Tick labels: ONLY 3 — Min, Mid, Max — placed OUTSIDE arc radius (r=72) */}
+        {/* Tick labels: ONLY 3 — Min, Mid, Max — placed outside the arc */}
         <g className="tick-labels" aria-hidden="true">
           {tickLabels.map((t, i) => {
             const pos = pointAt(t.angle, LABEL_RADIUS);
             return (
               <text
                 key={i}
-                className="tick-label tabular-nums"
+                className="tick-label gauge-tick-label tabular-nums"
                 x={fmt(pos.x)}
                 y={fmt(pos.y)}
                 textAnchor="middle"
                 dominantBaseline="central"
                 fontSize={9}
-                fill="#a1a1aa"
                 style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 500 }}
               >
                 {t.label}
@@ -215,26 +214,26 @@ export default function AnalogGauge(props: AnalogGaugeProps): JSX.Element {
 
         {/* Needle: native SVG line, pivot locked to (100, 87.5) */}
         <line
-          className="needle"
+          className={danger ? 'needle gauge-needle gauge-needle--danger' : 'needle gauge-needle'}
           data-testid="needle"
+          data-danger={danger ? 'true' : 'false'}
           data-angle={angle}
           data-value={safeValue}
           x1={CENTER_X}
           y1={CENTER_Y}
           x2={CENTER_X}
           y2={CENTER_Y - NEEDLE_LENGTH}
-          stroke={needleColor}
-          strokeWidth={1.5}
+          strokeWidth={2}
           strokeLinecap="round"
           transform={`rotate(${angle} ${CENTER_X} ${CENTER_Y})`}
         />
 
         {/* Center hub cap */}
-        <circle className="hub" cx={CENTER_X} cy={CENTER_Y} r={4} fill="#e4e4e7" stroke="#18181b" strokeWidth={1} />
+        <circle className="hub gauge-hub" cx={CENTER_X} cy={CENTER_Y} r={3.5} strokeWidth={1} />
       </svg>
 
-      {/* Digital readout: tabular-nums, anchored BELOW pivot at y=148 (well clear of dial) */}
-      <div className="tabular-nums text-sm font-semibold text-zinc-100 mt-1" data-testid="readout">
+      {/* Digital readout anchored BELOW the dial */}
+      <div className="shrink-0 tabular-nums text-[13px] font-semibold leading-none text-[var(--fg-strong)] pb-0.5" data-testid="readout">
         {displayReadout}
       </div>
     </div>

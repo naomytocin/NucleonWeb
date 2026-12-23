@@ -61,8 +61,20 @@ const TAU = {
   rodScram: 18.0,
 } as const;
 
-/** Scenario presets understood by `setScenario`. */
-export type ScenarioName = "cold" | "hot" | "power50" | "xenon1986";
+/** Scenario presets understood by `setScenario` (preset ids and short aliases). */
+export type ScenarioName =
+  | "cold-shutdown"
+  | "hot-standby"
+  | "nominal-100"
+  | "load-follow-50"
+  | "mcp-trip"
+  | "turbine-trip"
+  | "loss-of-feedwater"
+  | "xenon-transient"
+  | "cold"
+  | "hot"
+  | "power50"
+  | "xenon1986";
 
 /** Value exposed through {@link SimulationContext}. */
 export interface SimulationContextValue {
@@ -121,19 +133,78 @@ export function useSimulation(): SimulationContextValue {
 // Scenario presets
 // ---------------------------------------------------------------------------
 
-/** Build the reactor for a scenario name; unknown names leave `current`. */
-function scenarioReactor(name: string, current: Reactor): Reactor {
+interface ScenarioSetup {
+  reactor: Reactor;
+  controls: ControlInputs;
+}
+
+/**
+ * Build the reactor AND a matching control frame for a scenario preset id.
+ * Returns `null` for unknown names so the caller keeps the current plant.
+ */
+function scenarioSetup(name: string): ScenarioSetup | null {
+  const p = RBMKParams.standard();
+  let reactor: Reactor;
   switch (name) {
+    case "cold-shutdown":
     case "cold":
-      return Reactor.new_cold_shutdown(RBMKParams.standard());
-    case "hot":
-      return Reactor.new_hot_standby(RBMKParams.standard());
+      return { reactor: Reactor.new_cold_shutdown(p), controls: new ControlInputs() };
+    case "hot-standby":
+    case "hot": {
+      reactor = Reactor.new_hot_standby(p);
+      const controls = reactor.suggested_controls();
+      controls.feed_pump_run = [false, false, false, false];
+      controls.feed_valve_auto = false;
+      controls.tsv_open = [false, false];
+      controls.breaker_close = [false, false];
+      controls.gvp = [0, 0];
+      controls.ar_auto = false;
+      controls.ar_setpoint_rel = 0;
+      controls.bruk_auto = true;
+      return { reactor, controls };
+    }
+    case "nominal-100":
+      reactor = Reactor.new_steady_power(p, 1.0);
+      return { reactor, controls: reactor.suggested_controls() };
+    case "load-follow-50":
     case "power50":
-      return Reactor.new_steady_power(RBMKParams.standard(), 0.5);
+      reactor = Reactor.new_steady_power(p, 0.5);
+      return { reactor, controls: reactor.suggested_controls() };
+    case "xenon-transient":
     case "xenon1986":
-      return Reactor.new_steady_power(RBMKParams.legacy_1986(), 0.5);
+      reactor = Reactor.new_steady_power(RBMKParams.legacy_1986(), 0.5);
+      return { reactor, controls: reactor.suggested_controls() };
+    case "mcp-trip": {
+      reactor = Reactor.new_steady_power(p, 1.0);
+      const controls = reactor.suggested_controls();
+      controls.mcp_run[0] = false;
+      reactor.s.mcp_n[0] = 0;
+      return { reactor, controls };
+    }
+    case "turbine-trip": {
+      reactor = Reactor.new_steady_power(p, 1.0);
+      const controls = reactor.suggested_controls();
+      controls.tsv_open = [false, false];
+      controls.gvp = [0, 0];
+      controls.breaker_close = [false, false];
+      controls.breaker_open = [false, false];
+      reactor.s.tsv_open = [false, false];
+      reactor.s.breaker = [false, false];
+      reactor.s.trip = [true, true];
+      reactor.s.omega = [p.tg_omega0 * 0.98, p.tg_omega0 * 0.98];
+      return { reactor, controls };
+    }
+    case "loss-of-feedwater": {
+      reactor = Reactor.new_steady_power(p, 1.0);
+      const controls = reactor.suggested_controls();
+      controls.feed_pump_run = [false, false, false, false];
+      controls.feed_valve_auto = false;
+      controls.feed_valve = 0;
+      reactor.s.feed_n = [0, 0, 0, 0];
+      return { reactor, controls };
+    }
     default:
-      return current;
+      return null;
   }
 }
 
@@ -210,7 +281,7 @@ export function SimulationProvider({ children }: SimulationProviderProps) {
     ControlInputs.default(),
   );
   const [timeScale, setTimeScaleState] = useState<number>(1);
-  const [scenario, setScenarioState] = useState<string | null>(null);
+  const [scenario, setScenarioState] = useState<string | null>("cold-shutdown");
   const [isRunning, setIsRunning] = useState<boolean>(true);
 
   // Smoothed actuals (separate from the reactor's own internal smoothing).
@@ -257,16 +328,20 @@ export function SimulationProvider({ children }: SimulationProviderProps) {
   }, []);
 
   const setScenario = useCallback((name: string) => {
-    const next = scenarioReactor(name, reactorRef.current);
+    const setup = scenarioSetup(name);
+    if (setup === null) return;
+    const { reactor: next, controls: nextControls } = setup;
     reactorRef.current = next;
+    controlsRef.current = nextControls;
     setReactor(next);
+    setControls(nextControls);
     setScenarioState(name);
-    // Re-seat smoothed actuals on the new plant's pump state.
+    // Re-seat the controls and smoothed actuals on the new plant's state.
     setMcpActual([...next.s.mcp_n]);
     setFeedActual([...next.s.feed_n]);
-    setBrukActual(0); // BRU-K starts closed
-    setTsvActual([false, false].map(Number));
-    setGvpActual([0, 0]);
+    setBrukActual(nextControls.bruk_auto ? 0 : nextControls.bruk_valve);
+    setTsvActual(next.s.tsv_open.map((open) => (open ? 1 : 0)));
+    setGvpActual([...nextControls.gvp]);
     setRodActual([...next.s.rod_x]);
   }, []);
 
